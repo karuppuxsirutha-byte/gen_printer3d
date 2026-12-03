@@ -67,8 +67,8 @@
     if (p.status === 'done') return ['Print ', 'Finished', 'green'];
     return ['Printer ', 'Idle', ''];
   }
-  const noBat = p => !p.powered && (p.battery === null || p.battery === undefined);
-  const batText = p => p.powered ? 'Mains' : noBat(p) ? 'None' : `${p.battery}%`;
+  const noBat = p => p.battery === null || p.battery === undefined;
+  const batText = p => p.powered ? (noBat(p) ? 'Mains' : `Mains + ${p.battery}%`) : noBat(p) ? 'None' : `${p.battery}%`;
   const lowBat = p => !p.powered && (noBat(p) || p.battery <= 20);
   const where = p => { const c = p.coords || {}, f = v => typeof v === 'number' ? v.toFixed(1) : '?'; return `${f(c.x)}, ${f(c.y)}, ${f(c.z)}`; };
   const owner = p => p.permanent ? 'Permanent' : p.ownerName || (p.owner ? 'Offline player' : 'Nobody');
@@ -101,9 +101,9 @@
       stat('Position', where(p))));
 
     const bat = el('section', { class: 'card' + (lowBat(p) ? ' gold' : '') }, el('div', { class: 'between' },
-      el('div', {}, el('h3', {}, 'Battery ', el('em', {}, 'Status')), el('small', {}, p.powered ? 'Mains power, no battery needed' : noBat(p) ? 'Not inserted' : 'Battery inside')),
-      el('b', { class: 'huge num' }, p.powered ? 'Mains' : noBat(p) ? '--' : `${p.battery}%`)),
-      segments(p.powered ? 100 : p.battery || 0, lowBat(p) ? 'gold' : ''));
+      el('div', {}, el('h3', {}, 'Battery ', el('em', {}, 'Status')), el('small', {}, p.powered ? (noBat(p) ? 'Mains power, no battery inside' : 'Mains power, battery inside as a spare') : noBat(p) ? 'Not inserted' : 'Battery inside')),
+      el('b', { class: 'huge num' }, noBat(p) ? (p.powered ? 'Mains' : '--') : `${p.battery}%`)),
+      segments(p.battery || 0, lowBat(p) ? 'gold' : ''));
 
     const mode = (label, sub, on, fn) => el('button', { class: on ? 'gold on' : '', onclick: fn }, el('b', {}, label), el('small', {}, sub));
     const name = el('input', { maxLength: 24, value: p.name, ariaLabel: 'Printer name', placeholder: 'Name' });

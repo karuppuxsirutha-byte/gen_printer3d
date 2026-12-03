@@ -119,12 +119,13 @@ function statusText() {                         // [white part, coloured part, c
   if (S.status === 'printing') return ['Now ', 'Printing', ''];
   if (S.status === 'paused') return ['Print ', S.reason === 'battery' ? 'Paused: Battery Empty' : S.reason === 'filament' ? 'Paused: No Filament' : 'Paused', 'gold'];
   if (S.status === 'done') return ['Print ', 'Finished', 'green'];
+  if (S.powered) return ['Ready to ', 'Print', ''];
   if (!hasBat()) return ['No ', 'Battery', 'gold'];
   if (S.battery <= 0 && !S.charging) return ['Battery ', 'Empty', 'gold'];
   return ['Ready to ', 'Print', ''];
 }
 function batteryText() {
-  if (S.powered) return 'Mains power, no battery needed';
+  if (S.powered) return hasBat() ? (S.charging || C.mainsCharges ? 'Mains power, the battery is charging' : 'Mains power, battery kept as a spare') : 'Mains power, no battery needed';
   if (!hasBat()) return 'Not inserted';
   if (S.charging) return S.battery >= 100 ? 'Fully charged' : `Charging, full in ${S.chargeMinutes} min`;
   return `About ${S.minutes} min of printing left`;
@@ -176,8 +177,8 @@ const V = {
     if (cat && !cats.includes(cat)) cat = null;
     const shown = D.recipes.filter(r => !cat || r.category === cat);
     const cards = shown.map(r => {
-      const lack = r.needs.some(n => n.have < n.count), noFil = r.grams > S.filament, off = S.status !== 'idle' || !hasBat() || (S.battery <= 0 && !S.charging);
-      const why = S.status === 'done' ? 'Take the finished print' : S.status !== 'idle' ? 'Printer is busy' : !hasBat() ? 'Insert a battery' : off ? 'Battery empty' : noFil ? 'Not enough filament' : lack ? 'Missing items' : '';
+      const lack = r.needs.some(n => n.have < n.count), noFil = r.grams > S.filament, off = S.status !== 'idle' || (!S.powered && (!hasBat() || (S.battery <= 0 && !S.charging)));
+      const why = S.status === 'done' ? 'Take the finished print' : S.status !== 'idle' ? 'Printer is busy' : !S.powered && !hasBat() ? 'Insert a battery' : off ? 'Battery empty' : noFil ? 'Not enough filament' : lack ? 'Missing items' : '';
       return el('section', { class: 'card job' + (why ? ' dim' : r.needs.length ? ' gold' : '') },
         el('div', { class: 'between top' }, el('div', { class: 'name' }, el('h3', {}, r.label), el('small', {}, r.category)), el('div', { class: 'clock' }, el('b', { class: 'num' }, time(r.time / S.speed)), el('small', {}, 'per print'))),
         el('div', { class: 'mid' }, pic(r.item), el('div', { class: 'statrow' }, stat('Filament', `${r.grams} g`, noFil ? 'bad' : ''), stat('Gives', `${r.count}x`),
@@ -196,12 +197,12 @@ const V = {
         el('div', { class: 'statrow' }, stat('Spools with you', `${D.spools}`), stat('One spool', `${C.spool} g`)),
         el('button', { class: 'go', disabled: !canLoad || D.spools < 1, onclick: () => act('filament') }, !canLoad ? 'Still enough loaded' : D.spools < 1 ? 'No spool with you' : 'Load Spool')),
       el('section', { class: 'card' + (low() ? ' gold' : '') }, head('bolt', 'Battery ', 'Pack', batteryText()), el('b', { class: 'huge num' }, hasBat() ? `${pct()}%` : '--'), segments(pct(), low() ? 'gold' : ''),
-        el('div', { class: 'statrow' }, stat('Batteries with you', `${D.batteries}`), stat('State', S.powered ? 'Mains power' : !hasBat() ? 'Removed' : S.charging ? 'Charging' : 'On battery')),
-        S.powered ? null : el('div', { class: 'btns' },
-          hasBat() ? el('button', { class: 'go', disabled: S.status === 'printing' || D.batteries < 1, onclick: () => act('batterySwap') }, 'Swap Battery')
+        el('div', { class: 'statrow' }, stat('Batteries with you', `${D.batteries}`), stat('State', S.powered ? (hasBat() ? 'Mains + battery' : 'Mains power') : !hasBat() ? 'Removed' : S.charging ? 'Charging' : 'On battery')),
+        el('div', { class: 'btns' },
+          hasBat() ? el('button', { class: 'go', disabled: (S.status === 'printing' && !S.powered) || D.batteries < 1, onclick: () => act('batterySwap') }, 'Swap Battery')
             : el('button', { class: 'go', disabled: D.batteries < 1, onclick: () => act('batteryIn') }, D.batteries < 1 ? 'No battery with you' : 'Insert Battery'),
-          hasBat() ? el('button', { disabled: S.status !== 'idle', onclick: () => act('batteryOut') }, 'Remove') : null,
-          hasBat() && C.charger ? el('button', { onclick: () => act('charger', !S.charging) }, S.charging ? 'Unplug' : 'Charge') : null)))];
+          hasBat() ? el('button', { disabled: S.status !== 'idle' && !S.powered, onclick: () => act('batteryOut') }, 'Remove') : null,
+          hasBat() && C.charger && !S.powered ? el('button', { onclick: () => act('charger', !S.charging) }, S.charging ? 'Unplug' : 'Charge') : null)))];
   },
 
   settings() {
@@ -339,7 +340,7 @@ addEventListener('message', e => {
   const m = e.data || {};
   if (m.type === 'open') {
     document.body.classList.remove('passive');
-    C = { modes: m.modes, spool: m.spool, maxQty: m.maxQty, images: m.images, drain: m.drain, pickup: m.pickup, charger: m.charger };
+    C = { modes: m.modes, spool: m.spool, maxQty: m.maxQty, images: m.images, drain: m.drain, pickup: m.pickup, charger: m.charger, mainsCharges: m.mainsCharges };
     S = m.state; D = m.detail; tab = 'home'; qty = 1;
     closeModal();
     $('#device').hidden = false;

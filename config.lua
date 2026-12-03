@@ -59,6 +59,7 @@ Config.DefaultMode = 'balanced'
 -- Battery (percent per minute) -------------------------------------------------------------------------
 Config.DrainPerMinute = 4.0               -- while printing on battery: 100 % = 25 minutes in balanced
 Config.ChargePerMinute = 10.0             -- while the charger is plugged in
+Config.MainsCharges = false               -- true: a battery inside a mains-powered printer charges (ChargePerMinute)
 
 -- Recipes ------------------------------------------------------------------------------------------------
 -- id       unique key                    item / count   what one print gives

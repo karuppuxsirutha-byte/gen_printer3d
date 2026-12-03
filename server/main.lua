@@ -160,12 +160,11 @@ end
 local function apply(p, d)
     p.type = Config.Types[d.type] and d.type or Config.DefaultType
     p.permanent = d.permanent == true                     -- placed by an admin: nobody owns it, it cannot be picked up
-    p.powered = d.powered == true                         -- mains power: needs no battery
+    p.powered = d.powered == true                         -- mains power: runs without a battery (one can still be put in)
     p.name = type(d.name) == 'string' and d.name or Config.Types[p.type].label
     p.locked = d.locked == true
     p.mode = Config.Modes[d.mode] and d.mode or Config.DefaultMode
     p.battery = tonumber(d.battery) and clamp(tonumber(d.battery), 0.0, 100.0) or nil
-    if p.powered then p.battery = 100.0 end
     p.charging = Config.Charger and d.charging == true or false
     p.filament = clamp(tonumber(d.filament) or 0.0, 0.0, Config.FilamentCapacity)
     p.status = d.status or 'idle'
@@ -282,7 +281,7 @@ end
 --- One step of `dt` seconds. Exposed for tests.
 function PrinterTick(p, dt)
     local before = p.battery
-    if p.charging and p.battery then
+    if p.battery and (p.charging or (p.powered and Config.MainsCharges)) then
         p.battery = math.min(100.0, p.battery + Config.ChargePerMinute / 60.0 * dt)
     end
     if p.status == 'printing' then
@@ -434,9 +433,8 @@ end
 
 --- Exchange the battery in one step; also works while a print is paused (e.g. because the battery is empty).
 function Actions.batterySwap(src, p)
-    if p.powered then return false, 'This printer runs on mains power.' end
     if not p.battery then return false, 'There is no battery in the printer.' end
-    if p.status == 'printing' then return false, 'Pause the print first.' end
+    if p.status == 'printing' and not p.powered then return false, 'Pause the print first.' end
     local best = bestBattery(src)
     if not best then return false, 'You need a printer battery.' end
     if best.charge <= p.battery then return false, 'You have no battery with more charge.' end
@@ -451,7 +449,6 @@ function Actions.batterySwap(src, p)
 end
 
 function Actions.batteryIn(src, p)
-    if p.powered then return false, 'This printer runs on mains power.' end
     if p.battery then return false, 'There is already a battery in the printer.' end
     local best = bestBattery(src)
     if not best then return false, 'You need a printer battery.' end
@@ -462,10 +459,11 @@ function Actions.batteryIn(src, p)
 end
 
 function Actions.batteryOut(src, p)
-    if p.powered then return false, 'This printer runs on mains power.' end
     if not p.battery then return false, 'There is no battery in the printer.' end
-    if p.status == 'done' then return false, 'Take the finished print out first.' end
-    if p.status ~= 'idle' then return false, 'Stop the print first.' end
+    if not p.powered then                                   -- on mains power the print keeps going without it
+        if p.status == 'done' then return false, 'Take the finished print out first.' end
+        if p.status ~= 'idle' then return false, 'Stop the print first.' end
+    end
     local meta = batteryMeta(p.battery)
     if not KarInv.canCarry(src, Config.BatteryItem, 1) or not KarInv.add(src, Config.BatteryItem, 1, meta) then
         return false, 'You cannot carry the battery.'
@@ -739,8 +737,7 @@ function Admin.permanent(p, on)
 end
 function Admin.powered(p, on)
     p.powered = on == true
-    if p.powered then p.battery = 100.0 end
-    return p.powered and 'Mains power on.' or 'Mains power off: it runs on its battery.'
+    return p.powered and 'Mains power on: it runs without a battery.' or 'Mains power off: it runs on its battery.'
 end
 function Admin.lock(p, on)
     p.locked = on == true

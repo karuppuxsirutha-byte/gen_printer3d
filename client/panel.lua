@@ -51,7 +51,7 @@ local function openMessage(p)
     end
     return { type = 'open', state = ScreenState(p), detail = detail, modes = modes, spool = Config.SpoolGrams,
              maxQty = Config.MaxQuantity, images = Config.ItemImages, drain = Config.DrainPerMinute,
-             pickup = detail and detail.pickup or false, charger = Config.Charger == true }
+             pickup = detail and detail.pickup or false, charger = Config.Charger == true, mainsCharges = Config.MainsCharges == true }
 end
 
 function OpenPanel(id)
