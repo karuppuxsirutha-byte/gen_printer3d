@@ -1,4 +1,4 @@
--- gen_printer3d server: owns every printer (state, jobs, battery, filament), validates every action and saves.
+-- gen_printer3d server: owns every printer (state, jobs, battery, materials), validates every action and saves.
 
 local RES = GetCurrentResourceName()
 local Printers = {}                       -- id -> printer
@@ -107,9 +107,9 @@ local function public(p)
         type = p.type, typeLabel = typeOf(p).label, model = typeOf(p).model or Config.Model,
         permanent = p.permanent or nil, powered = p.powered or nil,
         seize = typeOf(p).seize and true or nil,
-        battery = p.battery and round(p.battery, 1), charging = p.charging, filament = math.floor(p.filament + 0.5),
+        battery = p.battery and round(p.battery, 1), charging = p.charging, filament = MaterialRounded(p.filament),
         status = p.status, reason = p.reason,
-        job = j and { recipe = j.recipe, label = j.label, item = j.item, qty = j.qty, progress = round(j.progress, 2), total = j.total,
+        job = j and { recipe = j.recipe, label = j.label, item = j.item, qty = j.qty, material = MaterialKey(j.material), progress = round(j.progress, 2), total = j.total,
                       left = math.ceil((j.total - j.progress) / Config.Modes[p.mode].speed) } or nil,
         output = p.output and { recipe = p.output.recipe, item = p.output.item, label = p.output.label, count = p.output.count,
                             pieces = p.output.pieces or 1 } or nil,
@@ -176,7 +176,7 @@ local function apply(p, d)
     p.mode = Config.Modes[d.mode] and d.mode or Config.DefaultMode
     p.battery = tonumber(d.battery) and clamp(tonumber(d.battery), 0.0, 100.0) or nil
     p.charging = Config.Charger and d.charging == true or false
-    p.filament = clamp(tonumber(d.filament) or 0.0, 0.0, Config.FilamentCapacity)
+    p.filament = MaterialTable(d.filament)                -- material -> grams (Config.Materials)
     p.status = d.status or 'idle'
     p.reason = d.reason
     p.job = type(d.job) == 'table' and d.job or nil
@@ -211,6 +211,8 @@ local function loadRecipes()
     for _, r in ipairs(Config.Recipes) do
         local missing = not known(r.item) and r.item or nil
         for item in pairs(r.needs or {}) do if not known(item) then missing = item end end
+        local mat = Config.Materials[MaterialKey(r.material)].item
+        if not known(mat) then missing = mat end
         if missing then
             print(('[%s] recipe "%s" hidden: item "%s" is not registered'):format(RES, r.id, missing))
         elseif list[r.id] then
@@ -301,14 +303,15 @@ function PrinterTick(p, dt)
             if p.battery <= 0.0 then return pause(p, 'battery', 'the battery is empty.') end
         end
         local step = math.min(dt * m.speed, j.total - j.progress)
-        local grams = j.gramsPerSecond * step
-        if grams > p.filament then
-            step = j.gramsPerSecond > 0 and p.filament / j.gramsPerSecond or 0.0
-            p.filament = 0.0
+        local grams, key = j.gramsPerSecond * step, MaterialKey(j.material)
+        local have = p.filament[key] or 0.0
+        if grams > have then
+            step = j.gramsPerSecond > 0 and have / j.gramsPerSecond or 0.0
+            p.filament[key] = 0.0
             j.progress = j.progress + step
-            return pause(p, 'filament', 'out of filament.')
+            return pause(p, 'filament', ('out of %s.'):format(Config.Materials[key].label:lower()))
         end
-        p.filament = p.filament - grams
+        p.filament[key] = have - grams
         j.progress = j.progress + step
         if j.total - j.progress <= 1e-6 then
             notifyOwner(p, ('%s: %dx %s is ready.'):format(p.name, j.qty * j.count, j.label), 'success')
@@ -352,8 +355,9 @@ function Actions.print(src, p, arg)
         if not p.battery then return false, 'There is no battery in the printer.' end
         if p.battery <= 0 and not p.charging then return false, 'The battery is empty.' end
     end
-    if p.filament < r.grams * qty then
-        return false, ('Not enough filament (%d g needed).'):format(r.grams * qty)
+    local mat = MaterialKey(r.material)
+    if (p.filament[mat] or 0) < r.grams * qty then
+        return false, ('Not enough %s (%d g needed).'):format(Config.Materials[mat].label:lower(), r.grams * qty)
     end
     for item, n in pairs(r.needs or {}) do
         if KarInv.count(src, item) < n * qty then return false, ('You need %dx %s.'):format(n * qty, itemLabel(item)) end
@@ -368,7 +372,7 @@ function Actions.print(src, p, arg)
         end
     end
     p.job = { recipe = r.id, label = r.label, item = r.item, count = r.count or 1, qty = qty, progress = 0.0,
-              unit = r.time, total = r.time * qty, gramsPerSecond = r.grams / r.time, needs = r.needs }
+              unit = r.time, total = r.time * qty, gramsPerSecond = r.grams / r.time, needs = r.needs, material = mat }
     p.status, p.reason = 'printing', nil
     push(p)
     AlertJobs(p)
@@ -387,7 +391,8 @@ function Actions.resume(_, p)
         if not p.battery then return false, 'There is no battery in the printer.' end
         if p.battery <= 0 and not p.charging then return false, 'The battery is empty.' end
     end
-    if p.filament <= 0 then return false, 'Load filament first.' end
+    local mat = MaterialKey(p.job and p.job.material)
+    if (p.filament[mat] or 0) <= 0 then return false, ('Load %s first.'):format(Config.Materials[mat].label:lower()) end
     p.status, p.reason = 'printing', nil
     push(p)
     return true
@@ -419,12 +424,24 @@ function Actions.collect(src, p)
     return true, ('You took %dx %s.'):format(o.count, o.label)
 end
 
-function Actions.filament(src, p)
-    if p.filament + Config.SpoolGrams > Config.FilamentCapacity then return false, 'The printer still has enough filament.' end
-    if not KarInv.remove(src, Config.FilamentItem, 1) then return false, 'You need a filament spool.' end
-    p.filament = p.filament + Config.SpoolGrams
+--- Put material items in (arg = material key; none = the first one the player has that still fits).
+function Actions.filament(src, p, key)
+    local function room(k) return math.floor((Config.MaterialCapacity - (p.filament[k] or 0)) / Config.Materials[k].grams + 1e-6) end
+    if not Config.Materials[key] then
+        key = nil
+        for _, k in ipairs(Config.MaterialOrder) do
+            if Config.Materials[k] and room(k) > 0 and KarInv.count(src, Config.Materials[k].item) > 0 then key = k break end
+        end
+        if not key then return false, 'You have no material that fits in the printer.' end
+    end
+    local m = Config.Materials[key]
+    local n = math.min(Config.LoadItems, room(key), KarInv.count(src, m.item))
+    if room(key) < 1 then return false, ('The printer is full of %s.'):format(m.label:lower()) end
+    if n < 1 then return false, ('You need %s.'):format(itemLabel(m.item)) end
+    if not KarInv.remove(src, m.item, n) then return false, ('You need %s.'):format(itemLabel(m.item)) end
+    p.filament[key] = math.min(Config.MaterialCapacity, (p.filament[key] or 0) + n * m.grams)
     push(p)
-    return true, ('Filament loaded: %d g.'):format(math.floor(p.filament + 0.5))
+    return true, ('%dx %s in: %s %d g.'):format(n, itemLabel(m.item), m.label, math.floor(p.filament[key] + 0.5))
 end
 
 local function batteryMeta(charge)
@@ -528,10 +545,15 @@ function Actions.pickup(src, p)
     if p.status ~= 'idle' then return false, 'Stop the print first.' end
     local pickItem = typeOf(p).item
     if not pickItem then return false, 'Printers cannot be picked up.' end
-    local meta = { battery = p.battery and math.floor(p.battery + 0.5) or false, filament = math.floor(p.filament + 0.5),
+    local lines = {}
+    for _, k in ipairs(Config.MaterialOrder) do
+        local g = math.floor((p.filament[k] or 0) + 0.5)
+        if g > 0 and Config.Materials[k] then lines[#lines + 1] = ('%s: %d g'):format(Config.Materials[k].label, g) end
+    end
+    local meta = { battery = p.battery and math.floor(p.battery + 0.5) or false, filament = MaterialRounded(p.filament),
                    mode = p.mode, name = p.name,
-                   description = ('Battery: %s  \nFilament: %d g'):format(p.battery and ('%d%%'):format(math.floor(p.battery + 0.5)) or 'none',
-                       math.floor(p.filament + 0.5)) }
+                   description = ('Battery: %s  \n%s'):format(p.battery and ('%d%%'):format(math.floor(p.battery + 0.5)) or 'none',
+                       #lines > 0 and table.concat(lines, '  \n') or 'No material') }
     if not KarInv.canCarry(src, pickItem, 1) or not KarInv.add(src, pickItem, 1, meta) then
         return false, 'You cannot carry the printer.'
     end
@@ -585,12 +607,21 @@ lib.callback.register('gen_printer3d:open', function(src, id)
         if recipeAllowed(src, r) and typeAllows(p, rid) then
             local needs = {}
             for item, n in pairs(r.needs or {}) do needs[#needs + 1] = { item = item, label = itemLabel(item), count = n, have = count(item) } end
+            local mat = MaterialKey(r.material)
             recipes[#recipes + 1] = { id = r.id, label = r.label, item = r.item, count = r.count or 1, grams = r.grams, time = r.time,
-                                      category = r.category or 'Other', needs = needs }
+                                      category = r.category or 'Other', needs = needs, material = mat, materialLabel = Config.Materials[mat].label }
         end
     end
     return { state = public(p), recipes = recipes, manage = canManage(src, p), pickup = typeOf(p).item and not p.permanent or false,
-             spools = count(Config.FilamentItem),
+             materials = (function()
+                 local out = {}
+                 for _, k in ipairs(Config.MaterialOrder) do
+                     local m = Config.Materials[k]
+                     if m then out[#out + 1] = { key = k, label = m.label, item = m.item, itemLabel = itemLabel(m.item), grams = m.grams,
+                                                 color = m.color, have = count(m.item) } end
+                 end
+                 return out
+             end)(),
              batteries = count(Config.BatteryItem) }
 end)
 
@@ -632,10 +663,10 @@ lib.callback.register('gen_printer3d:place', function(src, pos, heading, slot, a
         return false, ('You can only place %d printers.'):format(Config.MaxPerPlayer)
     end
 
-    local d = { mode = Config.DefaultMode, locked = Config.LockedByDefault, battery = Config.StartWithBattery, filament = Config.StartFilament, tilt = tiltOf(tilt) }
+    local d = { mode = Config.DefaultMode, locked = Config.LockedByDefault, battery = Config.StartWithBattery, filament = Config.StartMaterial, tilt = tiltOf(tilt) }
     if admin then
         d.type = Config.Types[opts.type] and opts.type or Config.DefaultType
-        d.battery, d.filament = 100, Config.FilamentCapacity
+        d.battery, d.filament = 100, MaterialFull()
         d.permanent, d.powered, d.locked = opts.permanent == true, opts.powered == true, opts.locked == true
         if type(opts.name) == 'string' and opts.name:match('%S') then d.name = opts.name:sub(1, 24) end
     else
@@ -721,7 +752,7 @@ lib.callback.register('gen_printer3d:adminList', function(src)
                                           left = math.ceil((j.total - j.progress) / Config.Modes[p.mode].speed) } or nil,
                             output = o and { label = o.label, item = o.item, count = o.count } or nil,
                             permanent = p.permanent, powered = p.powered, locked = p.locked, status = p.status, reason = p.reason,
-                            battery = p.battery and math.floor(p.battery + 0.5), filament = math.floor(p.filament + 0.5),
+                            battery = p.battery and math.floor(p.battery + 0.5), filament = MaterialRounded(p.filament),
                             coords = coordsOf(p), heading = p.h, distance = math.floor(#(coordsOf(p) - me) + 0.5) }
     end
     table.sort(list, function(a, b) return a.distance < b.distance end)
@@ -730,9 +761,9 @@ end)
 
 local Admin = {}
 function Admin.refill(p)
-    p.battery, p.filament = 100.0, Config.FilamentCapacity + 0.0
+    p.battery, p.filament = 100.0, MaterialFull()
     if p.status == 'paused' and (p.reason == 'battery' or p.reason == 'filament') then p.status, p.reason = 'printing', nil end
-    return 'Battery and filament refilled.'
+    return 'Battery and materials refilled.'
 end
 function Admin.type(p, key)
     if not Config.Types[key] then return nil, 'Unknown type.' end

@@ -238,8 +238,13 @@ local function options(id)
         { name = 'gen_printer3d_swap', icon = 'fa-solid fa-arrows-rotate', label = 'Swap battery', distance = d,
           canInteract = when(function(p) return p.battery and p.battery < 100 and (p.status ~= 'printing' or p.powered) end),
           onSelect = function() CreateThread(function() gesture(Printers[id], 'batterySwap', nil, 3000) end) end },
-        { name = 'gen_printer3d_filament', icon = 'fa-solid fa-circle-notch', label = 'Load filament spool', distance = d,
-          canInteract = when(function(p) return p.filament + Config.SpoolGrams <= Config.FilamentCapacity end),
+        { name = 'gen_printer3d_filament', icon = 'fa-solid fa-cubes', label = 'Load material', distance = d,
+          canInteract = when(function(p)
+              for k, m in pairs(Config.Materials) do
+                  if (p.filament and p.filament[k] or 0) + m.grams <= Config.MaterialCapacity then return true end
+              end
+              return false
+          end),
           onSelect = function() CreateThread(function() gesture(Printers[id], 'filament', nil, 2000) end) end },
     }
     list[#list + 1] = { name = 'gen_printer3d_seize', icon = 'fa-solid fa-handcuffs', label = 'Seize printer', distance = d,
@@ -332,10 +337,10 @@ function ScreenState(p)
     local progress = JobProgress(p)
     return {
         id = p.id, name = p.name, status = p.status, reason = p.reason, locked = p.locked, mode = p.mode, modeLabel = m.label,
-        battery = p.battery, charging = p.charging, filament = p.filament, capacity = Config.FilamentCapacity,
+        battery = p.battery, charging = p.charging, filament = p.filament, capacity = Config.MaterialCapacity,
         minutes = p.powered and 0 or p.battery and math.floor(p.battery / (Config.DrainPerMinute * m.drain) + 0.5) or 0,
         chargeMinutes = p.battery and math.ceil((100 - p.battery) / Config.ChargePerMinute) or 0,
-        job = j and { label = j.label, item = j.item, qty = j.qty, percent = j.total > 0 and progress / j.total * 100 or 0,
+        job = j and { label = j.label, item = j.item, qty = j.qty, material = j.material, percent = j.total > 0 and progress / j.total * 100 or 0,
                       left = math.max(0, math.ceil((j.total - progress) / m.speed)) } or nil,
         output = p.output, speed = m.speed, history = p.history, block = Config.SandBlock == true,
         powered = p.powered == true, permanent = p.permanent == true, typeLabel = p.typeLabel, power = HasPower(p),

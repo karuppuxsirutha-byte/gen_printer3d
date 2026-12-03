@@ -72,3 +72,9 @@ input { background: #0b0c0e; border: 1px solid var(--line2); padding: calc(var(-
 .kb { width: 92%; display: grid; gap: calc(var(--u) * 1); } .kb output { background: #0b0c0e; border: 1px solid var(--line2); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.8); font-size: calc(var(--u) * 2.6); white-space: pre; } .kr { display: flex; gap: calc(var(--u) * .7); justify-content: center; } .kr button { flex: 1; padding: calc(var(--u) * 1.4) 0; font-size: calc(var(--u) * 2.1); } .kr .wide { flex: 3; }
 #toast, .atoast { position: absolute; left: 50%; bottom: calc(var(--u) * 2); transform: translateX(-50%); background: #23262d; border: 1px solid var(--acc2); padding: calc(var(--u) * .9) calc(var(--u) * 2); opacity: 0; transition: opacity .2s; pointer-events: none; } #toast.show, .atoast.show { opacity: 1; } #toast.err, .atoast.err { background: #3a1613; border-color: #7a2a22; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* prepare: one row per material (inventory items) */
+.card.mats { gap: calc(var(--u) * .7); align-content: start; overflow: auto; min-height: 0; }
+.mat { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: calc(var(--u) * .9); padding: calc(var(--u) * .5) 0; border-top: 1px solid var(--line); }
+.mat .pic { width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4); padding: calc(var(--u) * .25); }
+.mat .mbody { display: grid; gap: calc(var(--u) * .3); min-width: 0; } .mat .mbody small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mat .stripes { height: calc(var(--u) * .55); } .mat button { width: calc(var(--u) * 6.5); flex: none; }

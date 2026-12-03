@@ -63,7 +63,7 @@
 
   function statusText(p) {                                        // [white part, coloured part, card class]
     if (p.status === 'printing') return ['Now ', 'Printing', ''];
-    if (p.status === 'paused') return ['Print ', p.reason === 'battery' ? 'Paused: Battery Empty' : p.reason === 'filament' ? 'Paused: No Filament' : 'Paused', 'gold'];
+    if (p.status === 'paused') return ['Print ', p.reason === 'battery' ? 'Paused: Battery Empty' : p.reason === 'filament' ? 'Paused: No Material' : 'Paused', 'gold'];
     if (p.status === 'done') return ['Print ', 'Finished', 'green'];
     return ['Printer ', 'Idle', ''];
   }
@@ -109,7 +109,7 @@
     const name = el('input', { maxLength: 24, value: p.name, ariaLabel: 'Printer name', placeholder: 'Name' });
     return [main, bat,
       el('div', { class: 'three' },
-        tile('spool', 'PLA ', 'Filament', 'Loaded', `${p.filament} g`, p.filament < 100 ? 'gold' : ''),
+        tile('spool', 'Print ', 'Material', 'All loaded', `${Object.values(p.filament || {}).reduce((a, g) => a + g, 0)} g`, Object.values(p.filament || {}).reduce((a, g) => a + g, 0) < 100 ? 'gold' : ''),
         tile('bolt', 'Power ', 'Source', 'Battery or mains', batText(p), lowBat(p) ? 'gold' : ''),
         tile('lock', 'User ', 'Access', 'Who may print', p.locked ? 'Owner only' : 'Everyone')),
       el('section', { class: 'card' }, head('pin', 'Go ', 'There', 'Teleport, set a waypoint or move the printer'),
@@ -128,8 +128,8 @@
       el('div', { class: 'half' },
         el('section', { class: 'card' }, head('tag', 'Printer ', 'Name', 'Up to 24 characters'),
           el('div', { class: 'btns' }, name, el('button', { class: 'go fit', onclick: () => run('rename', name.value) }, 'Save'))),
-        el('section', { class: 'card' }, head('x', 'Remove ', 'Printer', 'Its print, battery and filament are lost'),
-          el('div', { class: 'btns' }, el('button', { class: 'danger', onclick: () => { beep(); confirmBox('Delete Printer', `Delete ${p.name}? Its print, battery and filament are lost.`, 'Delete', () => run('delete')); } }, 'Delete'))))];
+        el('section', { class: 'card' }, head('x', 'Remove ', 'Printer', 'Its print, battery and materials are lost'),
+          el('div', { class: 'btns' }, el('button', { class: 'danger', onclick: () => { beep(); confirmBox('Delete Printer', `Delete ${p.name}? Its print, battery and materials are lost.`, 'Delete', () => run('delete')); } }, 'Delete'))))];
   }
 
   function listView() {

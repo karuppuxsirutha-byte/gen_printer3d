@@ -30,7 +30,6 @@ Config.AdminCommand = 'printeradmin'      -- admin menu: place permanent printer
 -- Items (add them to your inventory, see install/) ---------------------------------------------------
 Config.Item = 'printer3d'                 -- places a standard printer (the item of every type is in Config.Types)
 Config.BatteryItem = 'printer_battery'    -- unique item, charge is stored in its metadata
-Config.FilamentItem = 'pla_filament'      -- one spool
 Config.Charger = false                    -- true: players can connect a charger to the printer (target + touchscreen)
 Config.ChargerItem = false                -- with Config.Charger: item needed for it (not used up), false = anyone can
 
@@ -41,12 +40,12 @@ Config.PlaceMaxDistance = 3.0
 Config.MaxPerPlayer = 3
 Config.MinSpacing = 0.7                   -- metres between two printers
 Config.StartWithBattery = 100             -- battery charge of a brand-new printer (false = comes without one)
-Config.StartFilament = 250                -- grams in a brand-new printer
+Config.StartMaterial = { plastic = 250 }  -- grams of each material in a brand-new printer
 Config.LockedByDefault = false            -- true: only the owner can use a new printer
 
 -- Printing -------------------------------------------------------------------------------------------
-Config.FilamentCapacity = 2000            -- grams the printer can hold
-Config.SpoolGrams = 1000                  -- grams per spool item
+Config.MaterialCapacity = 2000            -- grams of EACH material the printer can hold
+Config.LoadItems = 10                     -- items put in at once (fewer when they would not fit)
 Config.MaxQuantity = 10                   -- items in one job
 Config.Modes = {                          -- speed = print speed, drain = battery use (1.0 = normal)
     eco         = { label = 'Eco',         speed = 0.7, drain = 0.5 },
@@ -55,6 +54,19 @@ Config.Modes = {                          -- speed = print speed, drain = batter
 }
 Config.ModeOrder = { 'eco', 'balanced', 'performance' }
 Config.DefaultMode = 'balanced'
+
+-- Materials ------------------------------------------------------------------------------------------------
+-- What the printer melts down and prints with: normal items of your inventory (nothing new to register).
+-- item   the inventory item          grams   material one item gives          color   shown on the touchscreen
+Config.Materials = {
+    plastic    = { label = 'Plastic',     item = 'plastic',    grams = 100, color = '#e8edf0' },
+    rubber     = { label = 'Rubber',      item = 'rubber',     grams = 100, color = '#4a4f57' },
+    aluminum   = { label = 'Aluminium',   item = 'aluminum',   grams = 100, color = '#b8c6cf' },
+    steel      = { label = 'Steel',       item = 'steel',      grams = 100, color = '#7f8a94' },
+    metalscrap = { label = 'Scrap Metal', item = 'metalscrap', grams = 50,  color = '#a27c5a' },
+}
+Config.MaterialOrder = { 'plastic', 'rubber', 'aluminum', 'steel', 'metalscrap' }
+Config.DefaultMaterial = 'plastic'        -- recipes without `material`
 
 -- Battery (percent per minute) -------------------------------------------------------------------------
 Config.DrainPerMinute = 4.0               -- while printing on battery: 100 % = 25 minutes in balanced
@@ -67,30 +79,31 @@ Config.MainsCharges = false               -- true: a battery inside a mains-powe
 -- scale    optional size of that prop (1.0 = real size). It is always shrunk if it would not fit the printer.
 -- place    true = the printed item can be placed in the world as this prop (using the item), at real size
 -- rot      optional rotation of the prop on the bed, degrees
--- grams    filament per print            time           seconds per print in balanced mode
+-- material which of Config.Materials it prints with (default Config.DefaultMaterial)
+-- grams    material per print            time           seconds per print in balanced mode
 -- needs    optional extra items per print, e.g. { metalscrap = 2 } (taken when the job starts)
 -- jobs     optional { police = 0, mechanic = 2 } = job name -> lowest grade
 -- Recipes whose item is not registered in ox_inventory are hidden (a warning is printed in the console).
 Config.Recipes = {
-    { id = 'keychain',  label = 'Keychain',        item = 'printed_keychain',  count = 1, grams = 8,   time = 30,  category = 'Decor',
+    { id = 'keychain',  label = 'Keychain',        item = 'printed_keychain',  count = 1, grams = 8,   time = 30,  category = 'Decor', material = 'aluminum',
       prop = 'p_car_keys_01', place = true },
-    { id = 'figurine',  label = 'Figurine',        item = 'printed_figurine',  count = 1, grams = 35,  time = 90,  category = 'Decor',
+    { id = 'figurine',  label = 'Figurine',        item = 'printed_figurine',  count = 1, grams = 35,  time = 90,  category = 'Decor', material = 'plastic',
       prop = 'vw_prop_vw_colle_alien', place = true },
-    { id = 'vase',      label = 'Vase',            item = 'printed_vase',      count = 1, grams = 60,  time = 120, category = 'Decor',
+    { id = 'vase',      label = 'Vase',            item = 'printed_vase',      count = 1, grams = 60,  time = 120, category = 'Decor', material = 'plastic',
       prop = 'apa_mp_h_acc_vase_02', place = true },
-    { id = 'stand',     label = 'Phone Stand',     item = 'printed_stand',     count = 1, grams = 40,  time = 80,  category = 'Useful',
+    { id = 'stand',     label = 'Phone Stand',     item = 'printed_stand',     count = 1, grams = 40,  time = 80,  category = 'Useful', material = 'rubber',
       prop = 'kar_printer3d_stand', place = true },
-    { id = 'gear',      label = 'Gear Set',        item = 'printed_gear',      count = 1, grams = 25,  time = 60,  category = 'Parts',
+    { id = 'gear',      label = 'Gear Set',        item = 'printed_gear',      count = 1, grams = 25,  time = 60,  category = 'Parts', material = 'steel',
       prop = 'kar_printer3d_gear', place = true },
     -- modified printer (Config.Types.illegal)
-    { id = 'lockpick',     label = 'Lockpick Handle', item = 'lockpick',            count = 1, grams = 20, time = 75,  category = 'Tools',
-      needs = { metalscrap = 2 }, prop = 'prop_tool_screwdvr01' },
-    { id = 'pistol_frame', label = 'Pistol Frame',    item = 'printed_pistolframe', count = 1, grams = 90, time = 300, category = 'Weapon Parts',
-      needs = { steel = 2, plastic = 3 }, prop = 'w_pi_pistol' },
-    { id = 'suppressor',   label = 'Suppressor Shell', item = 'printed_suppressor', count = 1, grams = 45, time = 200, category = 'Weapon Parts',
-      needs = { aluminum = 2 }, prop = 'w_at_pi_supp' },
-    { id = 'skimmer',      label = 'Card Skimmer',    item = 'printed_skimmer',     count = 1, grams = 15, time = 150, category = 'Electronics',
-      needs = { electronickit = 1, plastic = 1 }, prop = 'prop_cs_credit_card' },
+    { id = 'lockpick',     label = 'Lockpick Handle', item = 'lockpick',            count = 1, grams = 20, time = 75,  category = 'Tools', material = 'metalscrap',
+      needs = { plastic = 1 }, prop = 'prop_tool_screwdvr01' },
+    { id = 'pistol_frame', label = 'Pistol Frame',    item = 'printed_pistolframe', count = 1, grams = 90, time = 300, category = 'Weapon Parts', material = 'plastic',
+      needs = { steel = 2 }, prop = 'w_pi_pistol' },
+    { id = 'suppressor',   label = 'Suppressor Shell', item = 'printed_suppressor', count = 1, grams = 45, time = 200, category = 'Weapon Parts', material = 'aluminum',
+      needs = { rubber = 1 }, prop = 'w_at_pi_supp' },
+    { id = 'skimmer',      label = 'Card Skimmer',    item = 'printed_skimmer',     count = 1, grams = 15, time = 150, category = 'Electronics', material = 'plastic',
+      needs = { electronickit = 1 }, prop = 'prop_cs_credit_card' },
 }
 
 -- Sand block -------------------------------------------------------------------------------------------------

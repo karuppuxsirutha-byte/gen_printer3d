@@ -5,7 +5,7 @@ Placeable, animated, battery-powered 3D printer. Everyone sees the same printer,
 ## What players can do
 - **Place** the `printer3d` item on a floor or table (scroll to rotate, `E` to place). Owners pick it up again from the touchscreen; the battery charge and filament stay with the item.
 - **Use the touchscreen** on the prop itself (target the printer; the camera moves in, tap with the cursor, right click or ESC leaves): choose a design and quantity, pause, resume or stop, change the power mode, rename, lock.
-- **Filament:** load `pla_filament` spools. A print pauses when it runs out.
+- **Materials:** the printer melts normal inventory items (plastic, rubber, aluminum, steel, metalscrap; `Config.Materials`). Each design uses one material; a print pauses when it runs out.
 - **Battery:** printing drains it; it can be taken out and swapped for a charged one (`Config.Charger = true` adds a connect-charger option). The charge is stored on the `printer_battery` item. A print pauses when the battery is empty.
 - **Sand block** (`Config.SandBlock`): the print grows hidden in a block of sand. Take the block out, use the item to place it, crack it open with three hammer hits (needs the `hammer` item, `Config.CrackItem`) (cracks, breaking, rubble, dust and sound for everyone) and take the print out of the rubble.
 - **Place printed props** in the world: use the printed item (recipes with `place = true`). A see-through preview without collision follows the cursor; once placed the prop is solid, saved and visible to everyone, and can be picked up again.

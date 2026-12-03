@@ -49,7 +49,7 @@ local function openMessage(p)
         local m = Config.Modes[k]
         if m then modes[#modes + 1] = { id = k, label = m.label, speed = m.speed, drain = m.drain } end
     end
-    return { type = 'open', state = ScreenState(p), detail = detail, modes = modes, spool = Config.SpoolGrams,
+    return { type = 'open', state = ScreenState(p), detail = detail, modes = modes, capacity = Config.MaterialCapacity,
              maxQty = Config.MaxQuantity, images = Config.ItemImages, drain = Config.DrainPerMinute,
              pickup = detail and detail.pickup or false, charger = Config.Charger == true, mainsCharges = Config.MainsCharges == true }
 end

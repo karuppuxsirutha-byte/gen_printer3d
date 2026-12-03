@@ -4,7 +4,13 @@
 (() => {
 const x = document.getElementById('c').getContext('2d');
 const G = '#2fd4ee', W = '#eef0f6', M = '#8d919c', BG = '#060708', CARD = '#15171a', R = '#f2c230', A = '#f2c230';
-let S = { name: '3D Printer', status: 'idle', battery: 100, charging: false, filament: 1000, modeLabel: 'Balanced', minutes: 25, chargeMinutes: 0 };
+const matGrams = () => {                       // the material of the running job, else everything loaded
+  const f = S.filament || {};
+  if (typeof f === 'number') return Math.round(f);
+  if (S.job && S.job.material) return Math.round(f[S.job.material] || 0);
+  return Math.round(Object.values(f).reduce((a, g) => a + g, 0));
+};
+let S = { name: '3D Printer', status: 'idle', battery: 100, charging: false, filament: { plastic: 1000 }, modeLabel: 'Balanced', minutes: 25, chargeMinutes: 0 };
 
 const rect = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
 function rr(a, b, w, h, r, c, line) { x.beginPath(); x.roundRect(a, b, w, h, r); if (line) { x.strokeStyle = c; x.lineWidth = line; x.stroke(); } else { x.fillStyle = c; x.fill(); } }
@@ -55,11 +61,11 @@ function draw() {
   // printing panel of the self-playing prop (kar_printer3d_auto)
   const q = 1040, j = S.job || { label: '', qty: 1, percent: 100, left: 0 }, pause = S.status === 'paused';
   head(q, has, p, col); rr(36, q + 112, 952, 278, 18, CARD);
-  tx(pause ? ({ battery: 'Battery empty', filament: 'Out of filament' }[S.reason] || 'Paused') : 'Printing', 70, q + 160, 46, pause ? A : W, true);
+  tx(pause ? ({ battery: 'Battery empty', filament: 'Out of material' }[S.reason] || 'Paused') : 'Printing', 70, q + 160, 46, pause ? A : W, true);
   tx(Math.floor(j.percent) + '%', 954, q + 160, 56, G, true, 'right');
   tx(j.qty + 'x ' + j.label, 70, q + 222, 28, M, false, 'left', 560); tx(time(j.left) + ' left', 954, q + 222, 28, M, false, 'right');
   rr(70, q + 254, 884, 24, 12, '#2c3842'); if (j.percent > 1) rr(70, q + 254, 884 * Math.min(100, j.percent) / 100, 24, 12, pause ? A : G);
-  [[70, 'Nozzle', '210 °C'], [300, 'Bed', '60 °C'], [500, 'Filament', S.filament + ' g'], [740, 'Battery Status', S.charging ? 'Charging' : 'On battery']].forEach(([a, l, v]) => { tx(l, a, q + 315, 24, M); tx(v, a, q + 355, 32, W, true, 'left', 210); });
+  [[70, 'Nozzle', '210 °C'], [300, 'Bed', '60 °C'], [500, 'Material', matGrams() + ' g'], [740, 'Battery Status', S.charging ? 'Charging' : 'On battery']].forEach(([a, l, v]) => { tx(l, a, q + 315, 24, M); tx(v, a, q + 355, 32, W, true, 'left', 210); });
   [[36, pause ? 'Resume' : 'Pause', '#1b1d21'], [363, 'Settings', '#1b1d21'], [690, 'Stop', '#962a24']].forEach(([a, l, c]) => { rr(a, q + 420, 297, 180, 20, c); tx(l, a + 148, q + 510, 42, W, true, 'center'); });
 }
 draw();

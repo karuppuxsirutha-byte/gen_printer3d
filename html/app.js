@@ -112,12 +112,16 @@ function pic(item) {
 }
 
 // ---------------------------------------------------------------- state -> text
+const mats = () => (D && D.materials) || [];
+const matOf = k => mats().find(m => m.key === k) || { key: k, label: k || 'Material', item: k, grams: 100, have: 0 };
+const gramsOf = k => Math.round(((S && S.filament) || {})[k] || 0);
+const gramsAll = () => Object.values((S && S.filament) || {}).reduce((a, g) => a + Math.round(g), 0);
 const hasBat = () => S.battery !== null && S.battery !== undefined;
 const pct = () => hasBat() ? Math.round(S.battery) : 0;
 const low = () => hasBat() && pct() <= 20;
 function statusText() {                         // [white part, coloured part, class]
   if (S.status === 'printing') return ['Now ', 'Printing', ''];
-  if (S.status === 'paused') return ['Print ', S.reason === 'battery' ? 'Paused: Battery Empty' : S.reason === 'filament' ? 'Paused: No Filament' : 'Paused', 'gold'];
+  if (S.status === 'paused') return ['Print ', S.reason === 'battery' ? 'Paused: Battery Empty' : S.reason === 'filament' ? 'Paused: No Material' : 'Paused', 'gold'];
   if (S.status === 'done') return ['Print ', 'Finished', 'green'];
   if (S.powered) return ['Ready to ', 'Print', ''];
   if (!hasBat()) return ['No ', 'Battery', 'gold'];
@@ -161,14 +165,14 @@ const V = {
         : [el('button', { class: 'go', onclick: () => go('print') }, '+ New Print')];
     const main = el('section', { class: 'card main ' + cls }, head('cube', wa, wb, j ? `${j.qty}x ${j.label}` : S.output ? S.block ? `${S.output.count}x ${S.output.label} inside the sand block` : `${S.output.count}x ${S.output.label} is on the bed` : 'Choose a design to start', buttons));
     if (j) main.append(stripes(j.percent, cls), el('div', { class: 'statrow' },
-      stat('Progress', el('span', { id: 'pc' }, `${Math.floor(j.percent)}%`)), stat('Time left', el('span', { id: 'lf' }, time(j.left))), stat('Pieces', `${j.qty}`), stat('Material', 'PLA White')));
-    else main.append(el('div', { class: 'statrow' }, stat('Nozzle', S.status === 'done' ? 'Cooling' : '25 °C'), stat('Bed', '24 °C'), stat('Material', 'PLA White'), stat('Mode', S.modeLabel)));
+      stat('Progress', el('span', { id: 'pc' }, `${Math.floor(j.percent)}%`)), stat('Time left', el('span', { id: 'lf' }, time(j.left))), stat('Pieces', `${j.qty}`), stat('Material', matOf(j.material).label)));
+    else main.append(el('div', { class: 'statrow' }, stat('Nozzle', S.status === 'done' ? 'Cooling' : '25 °C'), stat('Bed', '24 °C'), stat('Materials', `${Object.values(S.filament || {}).filter(g => g >= 1).length} loaded`), stat('Mode', S.modeLabel)));
 
     const bat = el('section', { class: 'card' + (low() ? ' gold' : '') }, el('div', { class: 'between' },
       el('div', {}, el('h3', {}, 'Battery ', el('em', {}, 'Status')), el('small', { id: 'bt' }, batteryText())), el('b', { class: 'huge num', id: 'bp' }, hasBat() ? `${pct()}%` : '--')),
       segments(pct(), low() ? 'gold' : ''));
     return [el('div', { class: 'dash' }, recent, el('div', { class: 'col' }, main, bat,
-      el('div', { class: 'three' }, tile('spool', 'PLA ', 'Filament', 'Loaded', `${S.filament} g`, S.filament < 100 ? 'gold' : ''), tile('gauge', 'Power ', 'Mode', 'Speed and use', S.modeLabel),
+      el('div', { class: 'three' }, tile('spool', 'Print ', 'Material', 'All loaded', `${gramsAll()} g`, gramsAll() < 100 ? 'gold' : ''), tile('gauge', 'Power ', 'Mode', 'Speed and use', S.modeLabel),
         tile('lock', 'User ', 'Access', 'Who may print', S.locked ? 'Owner only' : 'Everyone'))))];
   },
 
@@ -177,11 +181,11 @@ const V = {
     if (cat && !cats.includes(cat)) cat = null;
     const shown = D.recipes.filter(r => !cat || r.category === cat);
     const cards = shown.map(r => {
-      const lack = r.needs.some(n => n.have < n.count), noFil = r.grams > S.filament, off = S.status !== 'idle' || (!S.powered && (!hasBat() || (S.battery <= 0 && !S.charging)));
-      const why = S.status === 'done' ? 'Take the finished print' : S.status !== 'idle' ? 'Printer is busy' : !S.powered && !hasBat() ? 'Insert a battery' : off ? 'Battery empty' : noFil ? 'Not enough filament' : lack ? 'Missing items' : '';
+      const lack = r.needs.some(n => n.have < n.count), noFil = r.grams > gramsOf(r.material), off = S.status !== 'idle' || (!S.powered && (!hasBat() || (S.battery <= 0 && !S.charging)));
+      const why = S.status === 'done' ? 'Take the finished print' : S.status !== 'idle' ? 'Printer is busy' : !S.powered && !hasBat() ? 'Insert a battery' : off ? 'Battery empty' : noFil ? `Not enough ${r.materialLabel.toLowerCase()}` : lack ? 'Missing items' : '';
       return el('section', { class: 'card job' + (why ? ' dim' : r.needs.length ? ' gold' : '') },
         el('div', { class: 'between top' }, el('div', { class: 'name' }, el('h3', {}, r.label), el('small', {}, r.category)), el('div', { class: 'clock' }, el('b', { class: 'num' }, time(r.time / S.speed)), el('small', {}, 'per print'))),
-        el('div', { class: 'mid' }, pic(r.item), el('div', { class: 'statrow' }, stat('Filament', `${r.grams} g`, noFil ? 'bad' : ''), stat('Gives', `${r.count}x`),
+        el('div', { class: 'mid' }, pic(r.item), el('div', { class: 'statrow' }, stat(r.materialLabel, `${r.grams} g`, noFil ? 'bad' : ''), stat('Gives', `${r.count}x`),
           r.needs.length ? stat(r.needs[0].label || r.needs[0].item, `${r.needs[0].have} / ${r.needs[0].count}`, lack ? 'bad' : '') : stat('Extra', 'None'))),
         el('button', { class: why ? '' : r.needs.length ? 'gold' : 'go', disabled: !!why, onclick: () => startDialog(r) }, why || 'Print'));
     });
@@ -191,11 +195,15 @@ const V = {
   },
 
   prepare() {
-    const canLoad = S.filament + C.spool <= S.capacity;
-    return [head('spool', 'Prepare ', 'Printer', 'Filament and battery.'), el('div', { class: 'half' },
-      el('section', { class: 'card' + (S.filament < 100 ? ' gold' : '') }, head('spool', 'PLA ', 'Filament', `White, holds ${S.capacity} g`), el('b', { class: 'huge num' }, `${S.filament} g`), stripes(S.filament / S.capacity * 100, S.filament < 100 ? 'gold' : ''),
-        el('div', { class: 'statrow' }, stat('Spools with you', `${D.spools}`), stat('One spool', `${C.spool} g`)),
-        el('button', { class: 'go', disabled: !canLoad || D.spools < 1, onclick: () => act('filament') }, !canLoad ? 'Still enough loaded' : D.spools < 1 ? 'No spool with you' : 'Load Spool')),
+    const rows = mats().map(m => {
+      const g = gramsOf(m.key), fits = g + m.grams <= S.capacity, lowM = g < 100;
+      return el('div', { class: 'mat' + (lowM ? ' gold' : '') }, pic(m.item),
+        el('div', { class: 'mbody' }, el('div', { class: 'between' }, el('b', {}, m.label), el('span', { class: 'num' }, `${g} / ${S.capacity} g`)),
+          stripes(g / S.capacity * 100, lowM ? 'gold' : ''), el('small', {}, `${m.have}x ${m.itemLabel || m.item} with you · ${m.grams} g each`)),
+        el('button', { class: 'go fit', disabled: !fits || m.have < 1, onclick: () => act('filament', m.key) }, !fits ? 'Full' : m.have < 1 ? 'None' : 'Load'));
+    });
+    return [head('spool', 'Prepare ', 'Printer', 'Materials and battery.'), el('div', { class: 'half' },
+      el('section', { class: 'card mats' }, head('spool', 'Print ', 'Materials', `Items from your inventory, up to ${S.capacity} g each`), ...rows),
       el('section', { class: 'card' + (low() ? ' gold' : '') }, head('bolt', 'Battery ', 'Pack', batteryText()), el('b', { class: 'huge num' }, hasBat() ? `${pct()}%` : '--'), segments(pct(), low() ? 'gold' : ''),
         el('div', { class: 'statrow' }, stat('Batteries with you', `${D.batteries}`), stat('State', S.powered ? (hasBat() ? 'Mains + battery' : 'Mains power') : !hasBat() ? 'Removed' : S.charging ? 'Charging' : 'On battery')),
         el('div', { class: 'btns' },
@@ -216,7 +224,7 @@ const V = {
         el('section', { class: 'card' }, head('tag', 'Printer ', 'Name', 'Up to 24 characters'), el('div', { class: 'btns' }, inp, el('button', { class: 'go fit', onclick: () => DUI ? keyboard(S.name, v => act('rename', v)) : act('rename', inp.value) }, DUI ? 'Edit' : 'Save'))),
         el('section', { class: 'card' }, head('lock', 'User ', 'Access', S.locked ? 'Only you can use this printer.' : 'Everyone can use this printer.'),
           el('div', { class: 'btns' }, el('button', { class: S.locked ? 'gold' : '', onclick: () => act('lock', !S.locked) }, S.locked ? 'Unlock' : 'Lock'),
-            C.pickup ? el('button', { class: 'danger', disabled: S.status !== 'idle', onclick: () => confirmBox('Pick Up Printer', 'Pick up the printer? Battery and filament stay inside.', 'Pick up', () => act('pickup')) }, 'Pick Up') : null))));
+            C.pickup ? el('button', { class: 'danger', disabled: S.status !== 'idle', onclick: () => confirmBox('Pick Up Printer', 'Pick up the printer? Battery and materials stay inside.', 'Pick up', () => act('pickup')) }, 'Pick Up') : null))));
     } else out.push(el('p', { class: 'muted' }, 'Name and access can only be changed by the owner.'));
     return out;
   },
@@ -230,7 +238,7 @@ function startDialog(r) {
     if (!fresh) return closeModal();
     r = fresh;
     const g = need(r), t = r.time * qty / S.speed, drain = S.charging || S.powered ? 0 : t / 60 * C.drain * modeOf(S.mode).drain;
-    const why = S.status !== 'idle' ? 'Printer is busy' : g > S.filament ? 'Not enough filament' : r.needs.some(n => n.have < n.count * qty) ? 'Missing items' : '';
+    const why = S.status !== 'idle' ? 'Printer is busy' : g > gramsOf(r.material) ? `Not enough ${r.materialLabel.toLowerCase()}` : r.needs.some(n => n.have < n.count * qty) ? 'Missing items' : '';
     const steps = [...new Set([1, 2, 3, 5, C.maxQty])].filter(n => n <= C.maxQty);
     modal('Start Print', [
       el('div', { class: 'pick' }, pic(r.item), el('div', {}, el('h3', {}, r.label), el('small', {}, r.category))),
@@ -238,7 +246,7 @@ function startDialog(r) {
       el('div', { class: 'pills' }, steps.map(n => el('button', { class: qty === n ? 'on goldpill' : '', onclick: () => { qty = n; beep(); modalPaint(); } }, `${n}x`)),
         el('button', { disabled: qty <= 1, onclick: () => { qty--; beep(); modalPaint(); } }, '−'), el('button', { disabled: qty >= C.maxQty, onclick: () => { qty++; beep(); modalPaint(); } }, '+')),
       el('div', { class: 'note' }, el('div', {}, el('b', {}, `${r.label} x${qty * r.count}`), el('small', {}, r.needs.length ? r.needs.map(n => `${n.label || n.item} ${n.have} / ${n.count * qty}`).join(', ') : 'No extra items needed')), el('b', { class: 'huge num' }, time(t))),
-      el('div', { class: 'statrow' }, stat('Filament', `${g} / ${S.filament} g`, g > S.filament ? 'bad' : ''), stat('Battery', S.powered ? 'Mains power' : S.charging ? 'On charger' : `-${Math.ceil(drain)}%`, hasBat() && drain > S.battery ? 'bad' : ''), stat('Mode', S.modeLabel)),
+      el('div', { class: 'statrow' }, stat(r.materialLabel, `${g} / ${gramsOf(r.material)} g`, g > gramsOf(r.material) ? 'bad' : ''), stat('Battery', S.powered ? 'Mains power' : S.charging ? 'On charger' : `-${Math.ceil(drain)}%`, hasBat() && drain > S.battery ? 'bad' : ''), stat('Mode', S.modeLabel)),
       hasBat() && drain > S.battery ? el('p', { class: 'bad' }, 'The battery will not last: the print will pause until you swap it.') : null],
     el('button', { class: 'go', disabled: !!why, onclick: async () => { const x = await act('print', { recipe: r.id, qty }); if (x.ok) { closeModal(); go('home'); } } }, why || `Print ${qty}x`));
   };
@@ -247,7 +255,7 @@ function startDialog(r) {
 
 // redraw only when something other than the running numbers changed, so buttons and inputs are not replaced under the cursor
 function signature() {
-  const s = { ...S, minutes: 0, chargeMinutes: 0, battery: hasBat() ? Math.round(S.battery) : null, job: S.job && { l: S.job.label, q: S.job.qty }, filament: S.job && tab === 'home' ? Math.round(S.filament / 5) : S.filament };
+  const s = { ...S, minutes: 0, chargeMinutes: 0, battery: hasBat() ? Math.round(S.battery) : null, job: S.job && { l: S.job.label, q: S.job.qty }, filament: S.job && tab === 'home' ? Math.round(gramsAll() / 5) : S.filament };
   return JSON.stringify([tab, cat, s, D]);
 }
 function draw(force) {
@@ -340,7 +348,7 @@ addEventListener('message', e => {
   const m = e.data || {};
   if (m.type === 'open') {
     document.body.classList.remove('passive');
-    C = { modes: m.modes, spool: m.spool, maxQty: m.maxQty, images: m.images, drain: m.drain, pickup: m.pickup, charger: m.charger, mainsCharges: m.mainsCharges };
+    C = { modes: m.modes, capacity: m.capacity, maxQty: m.maxQty, images: m.images, drain: m.drain, pickup: m.pickup, charger: m.charger, mainsCharges: m.mainsCharges };
     S = m.state; D = m.detail; tab = 'home'; qty = 1;
     closeModal();
     $('#device').hidden = false;

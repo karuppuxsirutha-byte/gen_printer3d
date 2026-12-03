@@ -1,4 +1,5 @@
 -- Add these to ox_inventory/data/items.lua (images: install/images -> ox_inventory/web/images)
+-- Materials (Config.Materials) are items you already have: plastic, rubber, aluminum, steel, metalscrap.
 
 ['printer3d'] = {
     label = '3D Printer', weight = 12000, stack = false, close = true, consume = 0,
@@ -10,7 +11,6 @@
     client = { export = 'gen_printer3d.usePrinter' },
 },
 ['printer_battery'] = { label = 'Printer Battery', weight = 3000, stack = false, close = true, description = 'Rechargeable pack for the 3D printer.' },
-['pla_filament'] = { label = 'PLA Filament (white)', weight = 1000, stack = true, close = true, description = '1 kg spool.' },
 
 ['printer_sandblock'] = { label = 'Sand Block', weight = 1500, stack = false, close = true, consume = 0, description = 'There is a print inside. Place it and crack it open.',
     client = { export = 'gen_printer3d.useBlock' } },
