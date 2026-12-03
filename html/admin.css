@@ -20,3 +20,8 @@
 main.aplace { overflow: hidden; grid-template-rows: auto auto auto; }
 main.aplace .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
 .card.job.dim { opacity: .72; } .card.job.dim:hover { opacity: 1; }
+
+/* rows and cards keep their full height; the column scrolls instead of squashing them */
+#admin .rows { grid-auto-rows: max-content; align-content: start; }
+#admin .adet { grid-auto-rows: max-content; }
+#admin .adet > * { min-height: max-content; }
