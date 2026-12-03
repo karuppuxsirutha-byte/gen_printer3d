@@ -1,0 +1,109 @@
+Config = {}
+
+-- Prop ---------------------------------------------------------------------------------------------
+Config.Model = 'kar_printer3d'
+Config.AnimDict = 'kar_printer3d_anims'
+
+-- Items (add them to your inventory, see install/) ---------------------------------------------------
+Config.Item = 'printer3d'                 -- places a printer
+Config.BatteryItem = 'printer_battery'    -- unique item, charge is stored in its metadata
+Config.FilamentItem = 'pla_filament'      -- one spool
+Config.Charger = false                    -- true: players can connect a charger to the printer (target + touchscreen)
+Config.ChargerItem = false                -- with Config.Charger: item needed for it (not used up), false = anyone can
+
+-- Placing --------------------------------------------------------------------------------------------
+Config.AdminAce = 'printer3d.admin'       -- may use, unlock and pick up every printer, and use /placeprinter
+Config.PlaceCommand = 'placeprinter'      -- admin: places a full printer without an item (false = off)
+Config.PlaceMaxDistance = 3.0
+Config.MaxPerPlayer = 3
+Config.MinSpacing = 0.7                   -- metres between two printers
+Config.StartWithBattery = 100             -- battery charge of a brand-new printer (false = comes without one)
+Config.StartFilament = 250                -- grams in a brand-new printer
+Config.LockedByDefault = false            -- true: only the owner can use a new printer
+
+-- Printing -------------------------------------------------------------------------------------------
+Config.FilamentCapacity = 2000            -- grams the printer can hold
+Config.SpoolGrams = 1000                  -- grams per spool item
+Config.MaxQuantity = 10                   -- items in one job
+Config.Modes = {                          -- speed = print speed, drain = battery use (1.0 = normal)
+    eco         = { label = 'Eco',         speed = 0.7, drain = 0.5 },
+    balanced    = { label = 'Balanced',    speed = 1.0, drain = 1.0 },
+    performance = { label = 'Performance', speed = 1.5, drain = 2.0 },
+}
+Config.ModeOrder = { 'eco', 'balanced', 'performance' }
+Config.DefaultMode = 'balanced'
+
+-- Battery (percent per minute) -------------------------------------------------------------------------
+Config.DrainPerMinute = 4.0               -- while printing on battery: 100 % = 25 minutes in balanced
+Config.ChargePerMinute = 10.0             -- while the charger is plugged in
+
+-- Recipes ------------------------------------------------------------------------------------------------
+-- id       unique key                    item / count   what one print gives
+-- prop     model shown on the print bed: ANY prop of the game or of your server (empty = a gear)
+-- scale    optional size of that prop (1.0 = real size). It is always shrunk if it would not fit the printer.
+-- place    true = the printed item can be placed in the world as this prop (using the item), at real size
+-- rot      optional rotation of the prop on the bed, degrees
+-- grams    filament per print            time           seconds per print in balanced mode
+-- needs    optional extra items per print, e.g. { metalscrap = 2 } (taken when the job starts)
+-- jobs     optional { police = 0, mechanic = 2 } = job name -> lowest grade
+-- Recipes whose item is not registered in ox_inventory are hidden (a warning is printed in the console).
+Config.Recipes = {
+    { id = 'keychain',  label = 'Keychain',        item = 'printed_keychain',  count = 1, grams = 8,   time = 30,  category = 'Decor',
+      prop = 'p_car_keys_01', place = true },
+    { id = 'figurine',  label = 'Figurine',        item = 'printed_figurine',  count = 1, grams = 35,  time = 90,  category = 'Decor',
+      prop = 'vw_prop_vw_colle_alien', place = true },
+    { id = 'vase',      label = 'Vase',            item = 'printed_vase',      count = 1, grams = 60,  time = 120, category = 'Decor',
+      prop = 'apa_mp_h_acc_vase_02', place = true },
+    { id = 'stand',     label = 'Phone Stand',     item = 'printed_stand',     count = 1, grams = 40,  time = 80,  category = 'Useful',
+      prop = 'kar_printer3d_stand', place = true },
+    { id = 'gear',      label = 'Gear Set',        item = 'printed_gear',      count = 1, grams = 25,  time = 60,  category = 'Parts',
+      prop = 'kar_printer3d_gear', place = true },
+    { id = 'lockpick',  label = 'Lockpick Handle', item = 'lockpick',          count = 1, grams = 20,  time = 75,  category = 'Parts',
+      needs = { metalscrap = 2 }, prop = 'prop_tool_screwdvr01' },
+}
+
+-- Sand block -------------------------------------------------------------------------------------------------
+-- The print grows hidden inside a block of sand. The block is taken out as an item, placed and cracked open with a hammer;
+-- the real prop is inside. Works with every prop.
+Config.SandBlock = true                   -- false: the prop itself is shown on the bed (settings below) and taken directly
+Config.BlockItem = 'printer_sandblock'
+Config.CrackItem = { 'hammer', 'WEAPON_HAMMER' }   -- any one of these cracks a block (not used up; the weapon also counts when it is on the ped), false = nothing needed
+Config.Hammer = { model = 'w_me_hammer', bone = 28422, pos = vec3(0.0, 0.0, 0.0), rot = vec3(0.0, 0.0, 0.0) }   -- the hammer in the hand
+Config.AnyoneCanOpenBlocks = false        -- false: only the owner (and admins) can crack and take a placed block
+
+-- The prop on the print bed ---------------------------------------------------------------------------------
+Config.PrintProps = true                  -- false: nothing is shown on the bed
+Config.PrintArea = 0.17                   -- metres: largest width / depth on the bed
+Config.PrintHeight = 0.10                 -- metres: largest height (the printer cannot do more than 0.104)
+Config.PrintCopies = 4                    -- a job of several pieces shows up to this many next to each other (max 4)
+Config.PrintGhost = 70                    -- the part that is not printed yet: a see-through copy of the whole prop (0-255, false = none)
+Config.PrintAlpha = false                 -- the printed part: false = normal, or { 90, 200 } = see-through at the start / at the end
+Config.PartCollision = true               -- the prop has no collision while it prints and becomes solid once it is finished
+                                          -- (only at real size: GTA cannot shrink collision, a shrunk prop stays without)
+Config.PartDistance = 25.0                -- the prop on the bed is drawn inside this range
+
+-- Placing printed props in the world (recipes with place = true) --------------------------------------------
+Config.PlacePrints = true
+Config.MaxPlacedPrints = 20               -- per player
+Config.AnyoneCanTakePrints = false        -- false: only the owner (and admins) can pick a placed print up
+
+-- Distances & performance ----------------------------------------------------------------------------------
+Config.SpawnDistance = 70.0               -- props exist client-side inside this range
+Config.SyncDistance = 60.0                -- live progress is sent to players inside this range
+Config.SyncEvery = 3                      -- seconds between progress updates
+Config.UseDistance = 2.2
+Config.SaveInterval = 30                  -- seconds between database saves of changed printers
+Config.Touch = 'screen'                   -- 'screen': use the touchscreen on the prop itself | 'panel': a window on the player's screen
+Config.TouchZoom = 0.55                    -- how much of the view's height the touchscreen fills (0.3 = far, 0.9 = very close)
+Config.LiveScreen = true                  -- the prop's own screens show the real progress / battery of the nearest printer
+Config.ScreenDistance = 10.0
+Config.Sound = true                       -- soft printing sound near a running printer
+Config.SoundDistance = 8.0
+Config.SoundVolume = 0.25
+Config.NotifyOwner = true                 -- tell the owner when a print is finished or paused
+
+-- Bridges (bridge/): any inventory (none is a dependency); ox_target is the default target.
+Config.Inventory = 'auto'   -- 'auto' | 'ox_inventory' | 'qs-inventory' | 'qb-inventory' | 'ps-inventory' | 'lj-inventory'
+                            -- | 'codem-inventory' | 'tgiann-inventory' | 'origen_inventory' | 'core_inventory' | 'none'
+Config.Target = 'auto'      -- 'auto' (ox_target first) | 'ox_target' | 'qb-target' | 'qtarget' | 'none' (built-in: help text + E)
+Config.ItemImages = 'nui://ox_inventory/web/images/%s.png'

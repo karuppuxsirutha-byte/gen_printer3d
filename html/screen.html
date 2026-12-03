@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3D Printer screens</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* the prop's screen atlas, 1024 x 2048: touchscreen at 0,0 (1024 x 640), everything else is painted by atlas.js */
+  :root { --u: 10.24px; }
+  html, body { background: #000; width: 1024px; height: 2048px; }
+  canvas { position: absolute; inset: 0; }
+  #device { position: absolute; inset: 0 auto auto 0; width: 1024px; height: 640px; display: block; }
+  #screen { width: 1024px; height: 640px; border: 0; border-radius: 0; box-shadow: none; }
+  .passive #screen { pointer-events: none; }
+  .passive #close { visibility: hidden; }
+</style>
+</head>
+<body class="passive" data-mode="dui">
+<canvas id="c" width="1024" height="2048"></canvas>
+<div id="device"></div>
+<script src="atlas.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
