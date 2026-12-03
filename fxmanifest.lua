@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'gen_printer3d'
 description 'Battery-powered 3D printers (standard + modified/illegal): placeable animated prop, touchscreen, print jobs, materials from inventory items, swappable battery, admin menu. Synced and saved.'
-version '2.6.2'
+version '2.6.3'
 
 shared_scripts {
     '@ox_lib/init.lua',

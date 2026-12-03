@@ -1,5 +1,5 @@
--- gen_printer3d: a printer in use. The touchscreen on the prop itself (client/touch.lua); a printer without power has a black
--- screen, so it opens as a window on the player's screen (NUI) instead. Both show the same page (html/app.js).
+-- gen_printer3d: a printer in use: only the touchscreen on the prop itself (client/touch.lua, page html/app.js). No window.
+-- A printer without power has a black screen and cannot be used until a battery goes in (third eye).
 
 local openId                              -- printer in use
 local detail                              -- last answer of gen_printer3d:open
@@ -65,13 +65,18 @@ function OpenPanel(id)
             opening = nil
             return Notify(err)
         end
-        openId, detail, touch = id, d, HasPower(p)     -- no power: the prop's screen is off, use the window
-        if not touch then TaskTurnPedToFaceCoord(cache.ped, p.coords.x, p.coords.y, p.coords.z, 800) end
-        if touch and not TouchStart(p, ClosePanel) then touch = false end   -- the display did not start: use the window
+        if not HasPower(p) then                                          -- black screen
+            opening = nil
+            return Notify('The screen is off: insert a charged battery first.')
+        end
+        openId, detail, touch = id, d, true
+        if not TouchStart(p, ClosePanel) then
+            openId, detail, opening = nil, nil, nil
+            return Notify('The screen did not start, try again.')
+        end
         opening = nil
         if openId ~= id or not Printers[id] then return TouchStop() end     -- gone while the display was starting
         deliver(openMessage(p))
-        if not touch then SetNuiFocus(true, true) end
         while openId == id do
             Wait(500)
             local q = Printers[id]

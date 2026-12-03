@@ -224,7 +224,7 @@ local function options(id)
           canInteract = function() return Printers[id] ~= nil end,
           onSelect = function() PeekPrinter(id) end },
         { name = 'gen_printer3d_open', icon = 'fa-solid fa-tablet-screen-button', label = 'Use touchscreen', distance = d,
-          canInteract = when(function() return true end),
+          canInteract = when(function(p) return HasPower(p) end),
           onSelect = function() OpenPanel(id) end },
         { name = 'gen_printer3d_collect', icon = 'fa-solid fa-hand', label = Config.SandBlock and 'Take sand block out' or 'Take finished print', distance = d,
           canInteract = when(function(p) return p.status == 'done' end),
