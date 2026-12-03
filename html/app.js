@@ -347,6 +347,7 @@ addEventListener('message', e => {
     draw(true);
   } else if (m.type === 'state' && (DUI || !$('#device').hidden)) {
     S = m.state;
+    if (DUI) document.body.classList.toggle('off', S.power === false);
     if (m.detail) D = m.detail;
     draw(false);
   } else if (m.type === 'close') {

@@ -65,7 +65,7 @@ function OpenPanel(id)
             opening = nil
             return Notify(err)
         end
-        openId, detail, touch = id, d, Config.Touch ~= 'panel'
+        openId, detail, touch = id, d, Config.Touch ~= 'panel' and HasPower(p)     -- no power: the prop's screen is off, use the window
         if not touch then TaskTurnPedToFaceCoord(cache.ped, p.coords.x, p.coords.y, p.coords.z, 800) end
         if touch and not TouchStart(p, ClosePanel) then touch = false end   -- the display did not start: use the window
         opening = nil

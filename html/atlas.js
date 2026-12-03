@@ -28,7 +28,7 @@ function head(y, has, p, col) {
   if (S.charging) bolt(960, y + 42, 20, G);
 }
 function draw() {
-  const has = typeof S.battery === 'number', p = has ? S.battery : 0, on = S.charging && has || p > 0, col = p <= 20 ? R : G;
+  const has = typeof S.battery === 'number', p = has ? S.battery : 0, on = S.power !== undefined ? S.power : (S.charging && has || p > 0), col = p <= 20 ? R : G;
   rect(0, 0, 1024, 2048, '#000');
   rect(740, 660, 70, 70, on ? '#fffaf0' : '#15161a');                    // interior lamp
   rect(660, 660, 70, 70, on ? '#46ff8c' : '#10180f');
@@ -38,7 +38,14 @@ function draw() {
   if (!on) return;
 
   // battery display
-  const o = 656; rect(0, o, 640, 320, '#060a0c'); batt(34, o + 34, 176, 86, p, col); if (S.charging) bolt(122, o + 77, 34, '#060a0c');
+  const o = 656; rect(0, o, 640, 320, '#060a0c');
+  if (S.powered && !has) {                                                // mains power, no battery inside
+    batt(34, o + 34, 176, 86, 0, col); bolt(122, o + 77, 34, G);
+    tx('Mains', 606, o + 78, 92, W, true, 'right');
+    tx('Mains power', 34, o + 162, 36, G, true); tx('No battery inside', 34, o + 216, 28, M);
+    tx('Power mode', 34, o + 290, 28, M); tx(S.modeLabel, 606, o + 290, 30, W, true, 'right');
+    return;
+  } batt(34, o + 34, 176, 86, p, col); if (S.charging) bolt(122, o + 77, 34, '#060a0c');
   tx(Math.round(p) + '%', 606, o + 78, 104, W, true, 'right');
   if (S.charging) { bolt(50, o + 162, 22, G); tx(p >= 100 ? 'Charging complete' : 'Charging', 84, o + 162, 36, G, true); } else tx(p <= 20 ? 'Battery low' : 'On battery', 34, o + 162, 36, p <= 20 ? R : W, true);
   tx('Remaining', 34, o + 216, 28, M); tx(Math.round(518 * p / 100) + ' Wh · ' + (S.charging && p < 100 ? S.chargeMinutes + ' min to full' : S.minutes + ' min'), 606, o + 216, 30, W, true, 'right');

@@ -318,6 +318,11 @@ function JobProgress(p)
 end
 
 --- Data for the screens (touchscreen panel and the prop's own display).
+--- Mains power, or a battery with charge (or on the charger). Without it the prop's screens are off (black).
+function HasPower(p)
+    return p.powered == true or (p.battery ~= nil and (p.battery > 0 or p.charging == true))
+end
+
 function ScreenState(p)
     local j = p.job
     local m = Config.Modes[p.mode]
@@ -330,7 +335,7 @@ function ScreenState(p)
         job = j and { label = j.label, item = j.item, qty = j.qty, percent = j.total > 0 and progress / j.total * 100 or 0,
                       left = math.max(0, math.ceil((j.total - progress) / m.speed)) } or nil,
         output = p.output, speed = m.speed, history = p.history, block = Config.SandBlock == true,
-        powered = p.powered == true, permanent = p.permanent == true, typeLabel = p.typeLabel,
+        powered = p.powered == true, permanent = p.permanent == true, typeLabel = p.typeLabel, power = HasPower(p),
     }
 end
 
