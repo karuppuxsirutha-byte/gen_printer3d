@@ -137,10 +137,8 @@ Config.SyncDistance = 60.0                -- live progress is sent to players in
 Config.SyncEvery = 3                      -- seconds between progress updates
 Config.UseDistance = 2.2
 Config.SaveInterval = 30                  -- seconds between database saves of changed printers
-Config.Touch = 'panel'                    -- 'screen': use the touchscreen on the prop itself | 'panel': a window on the player's screen
 Config.TouchZoom = 0.55                    -- how much of the view's height the touchscreen fills (0.3 = far, 0.9 = very close)
-Config.LiveScreen = false                 -- the prop's own screens show the real progress / battery of the nearest printer
-Config.ScreenDistance = 10.0
+Config.ScreenDistance = 10.0              -- the prop's own screens show the real progress / battery of the nearest printer in this range
 Config.Sound = true                       -- soft printing sound near a running printer
 Config.SoundDistance = 8.0
 Config.SoundVolume = 0.25

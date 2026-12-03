@@ -83,7 +83,7 @@ CreateThread(function()
         local best, bestD
         if forced then
             best = Printers[forced]
-        elseif Config.LiveScreen then
+        else                                                        -- the nearest printer's live status
             local pos = GetEntityCoords(cache.ped)
             for _, p in pairs(Printers) do
                 if p.obj then
