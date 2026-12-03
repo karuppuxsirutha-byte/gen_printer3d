@@ -271,11 +271,11 @@ function draw(force) {
   view.replaceChildren(...V[tab]());
   const again = view.querySelector('.grid');
   if (again) again.scrollTop = top;
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#device').querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (modalPaint) modalPaint();
 }
 function go(t) { tab = t; draw(true); }
-document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => { beep(); closeModal(); go(b.dataset.tab); }));
+$('#device').querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => { beep(); closeModal(); go(b.dataset.tab); }));
 const shut = () => post('close');
 $('#close').addEventListener('click', shut);
 addEventListener('keydown', e => {

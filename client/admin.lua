@@ -1,5 +1,5 @@
--- gen_printer3d admin panel (/printeradmin, Config.AdminCommand): a NUI window (html/admin.js) to place permanent printers of
--- every type and to manage every printer on the server. The server checks Config.AdminAce for every action.
+-- gen_printer3d admin panel (/printeradmin, Config.AdminCommand): a NUI window in the printer touchscreen style (html/admin.js) to place
+-- permanent printers of every type and to manage every printer on the server. The server checks Config.AdminAce for every action.
 
 local list, open = {}, false            -- list: array from the server (keep it an array: it goes to the page as JSON)
 

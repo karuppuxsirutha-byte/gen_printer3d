@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'gen_printer3d'
 description 'Battery-powered 3D printers (standard + modified/illegal): placeable animated prop, touchscreen, print jobs, filament, swappable battery, admin menu. Synced and saved.'
-version '2.2.0'
+version '2.3.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -42,7 +42,6 @@ files {
     'html/app.js',
     'html/admin.css',
     'html/admin.js',
-    'html/fonts/Outfit.woff2',
     'html/screen.html',
     'html/atlas.js',
     'html/archivo.woff2',

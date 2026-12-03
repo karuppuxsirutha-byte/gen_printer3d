@@ -712,7 +712,7 @@ lib.callback.register('gen_printer3d:adminList', function(src)
                             job = j and { label = j.label, item = j.item, qty = j.qty, percent = j.total > 0 and j.progress / j.total * 100 or 0,
                                           left = math.ceil((j.total - j.progress) / Config.Modes[p.mode].speed) } or nil,
                             output = o and { label = o.label, item = o.item, count = o.count } or nil,
-                            permanent = p.permanent, powered = p.powered, locked = p.locked, status = p.status,
+                            permanent = p.permanent, powered = p.powered, locked = p.locked, status = p.status, reason = p.reason,
                             battery = p.battery and math.floor(p.battery + 0.5), filament = math.floor(p.filament + 0.5),
                             coords = coordsOf(p), heading = p.h, distance = math.floor(#(coordsOf(p) - me) + 0.5) }
     end
