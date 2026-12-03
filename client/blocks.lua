@@ -46,6 +46,51 @@ local function holdHammer(ped)
     AttachEntityToEntity(hammer, ped, GetPedBoneIndex(ped, h.bone), h.pos.x, h.pos.y, h.pos.z, h.rot.x, h.rot.y, h.rot.z, true, true, false, true, 1, true)
 end
 
+-- The custom animation (stream/kar_printer3d_hammer.ycd, made by anim_hammer/author.py): kneel on the right knee next to
+-- the block and hit it with the hammer. One loop is 1.2 s; the hammer lands at half of it, REACH from the clip's origin.
+local HAMMER_DICT, HAMMER_CLIP = 'kar_printer3d_hammer', 'hit'
+local HIT_PHASE = 0.5
+local REACH = vec2(0.099, 0.66)                                   -- where the hammer face lands (x right, y forward)
+
+--- Returns true when it ran (false: the animation did not load, use the old swing).
+local function kneelAndHammer(ped, id)
+    local b = Blocks[id]
+    if not b or not pcall(lib.requestAnimDict, HAMMER_DICT, 5000) then return false end
+    local c, p = b.coords, GetEntityCoords(ped)
+    local h = GetHeadingFromVector_2d(c.x - p.x, c.y - p.y)
+    local r = math.rad(h)
+    local ox = c.x - (REACH.x * math.cos(r) - REACH.y * math.sin(r))
+    local oy = c.y - (REACH.x * math.sin(r) + REACH.y * math.cos(r))
+    TaskGoStraightToCoord(ped, ox, oy, p.z, 1.0, 4000, h, 0.05)  -- step to the spot first, so the hammer lands on the block
+    local t = GetGameTimer() + 4000
+    while GetGameTimer() < t and #(GetEntityCoords(ped).xy - vec2(ox, oy)) > 0.12 do Wait(50) end
+    holdHammer(ped)
+    TaskPlayAnimAdvanced(ped, HAMMER_DICT, HAMMER_CLIP, ox, oy, c.z, 0.0, 0.0, h, 2.0, 1.5, -1, 1, 0.0, 0, 0)
+    local last, started = 0.0, GetGameTimer()
+    while Blocks[id] and Blocks[id].stage < OPEN and not IsEntityDead(ped) do
+        if not IsEntityPlayingAnim(ped, HAMMER_DICT, HAMMER_CLIP, 3) then
+            if GetGameTimer() - started > 1500 then break end    -- interrupted (ragdoll, another task)
+        else
+            local now = GetEntityAnimCurrentTime(ped, HAMMER_DICT, HAMMER_CLIP)
+            if last < HIT_PHASE and now >= HIT_PHASE then        -- the hammer is on the block now
+                local ok, msg = lib.callback.await('gen_printer3d:hitBlock', false, id)
+                if not ok then
+                    Notify(msg)
+                    break
+                end
+            end
+            last = now
+        end
+        if IsControlJustPressed(0, 73) or IsControlJustPressed(0, 177) then break end   -- X / Backspace: stop
+        Wait(0)
+    end
+    Wait(250)
+    StopAnimTask(ped, HAMMER_DICT, HAMMER_CLIP, 1.5)
+    RemoveAnimDict(HAMMER_DICT)
+    dropHammer()
+    return true
+end
+
 local function crack(id)
     local b = Blocks[id]
     if busy or not b or b.stage >= OPEN then return end
@@ -62,9 +107,13 @@ local function crack(id)
     end
     local ped = cache.ped
     SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
+    local low = b.coords.z < GetEntityCoords(ped).z - 0.45          -- on the floor: hit downwards
+    if low and kneelAndHammer(ped, id) then                        -- on the floor: kneel down and hammer (custom animation)
+        busy = false
+        return
+    end
     TaskTurnPedToFaceCoord(ped, b.coords.x, b.coords.y, b.coords.z, 700)
     Wait(600)
-    local low = b.coords.z < GetEntityCoords(ped).z - 0.45          -- on the floor: hit downwards
     local dict, clip = 'melee@large_wpn@streamed_core', low and 'ground_attack_on_spot' or 'ground_attack_0'
     lib.requestAnimDict(dict, 5000)
     holdHammer(ped)
