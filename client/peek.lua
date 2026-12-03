@@ -9,6 +9,18 @@ local YAW_MAX = 110.0                     -- front and both glass sides; the bac
 local PITCH_MIN, PITCH_MAX = -8.0, 55.0
 local DIST_MIN, DIST_MAX = 0.55, 1.6
 local RANGE = 6.0                         -- the player must stay this close
+local BOX_MIN, BOX_MAX = vec3(-0.42, -0.33, -0.05), vec3(0.42, 0.32, 0.80)   -- printer body + margin: the eye stays outside
+
+--- How far along the ray from CENTRE (direction d) the ray leaves the box.
+local function exitDist(d)
+    local t = math.huge
+    for _, a in ipairs({ 'x', 'y', 'z' }) do
+        local v = d[a]
+        if v > 1e-4 then t = math.min(t, (BOX_MAX[a] - CENTRE[a]) / v)
+        elseif v < -1e-4 then t = math.min(t, (BOX_MIN[a] - CENTRE[a]) / v) end
+    end
+    return t
+end
 
 local function buttons()
     local sf = RequestScaleformMovie('INSTRUCTIONAL_BUTTONS')
@@ -60,7 +72,9 @@ function PeekPrinter(id)
         local function place(cam)
             local cy, sy = math.cos(math.rad(yaw)), math.sin(math.rad(yaw))
             local cp, sp = math.cos(math.rad(pitch)), math.sin(math.rad(pitch))
-            local eye = GetOffsetFromEntityInWorldCoords(obj, CENTRE.x + sy * cp * dist, CENTRE.y - cy * cp * dist, CENTRE.z + sp * dist)
+            local d = vec3(sy * cp, -cy * cp, sp)
+            local r = math.max(dist, exitDist(d) + 0.04)             -- never inside the printer
+            local eye = GetOffsetFromEntityInWorldCoords(obj, CENTRE.x + d.x * r, CENTRE.y + d.y * r, CENTRE.z + d.z * r)
             local at = GetOffsetFromEntityInWorldCoords(obj, CENTRE.x, CENTRE.y, CENTRE.z)
             SetCamCoord(cam, eye.x, eye.y, eye.z)
             PointCamAtCoord(cam, at.x, at.y, at.z)

@@ -133,27 +133,30 @@ PART_LEVELS = LEVELS
 
 --- Put object o at an offset (lx, ly, lz) of a frame, scaled like spec; `growth` squeezes its height.
 -- (an object is scaled through its matrix)
-function PlacePart(o, coords, heading, lx, ly, lz, spec, growth, shrink)
-    local h = math.rad(heading)
-    local fx, fy = -math.sin(h), math.cos(h)                -- frame's +Y
-    local rx, ry = math.cos(h), math.sin(h)                 -- frame's +X
+function PlacePart(o, coords, heading, lx, ly, lz, spec, growth, shrink, frame)
     local s = spec.scale * (shrink or 1.0)
     local sz = s * growth
-    local a = h + math.rad(spec.rot)
-    local ox, oy = -math.sin(a), math.cos(a)                -- part's forward
-    local qx, qy = math.cos(a), math.sin(a)                 -- part's right
+    local r = math.rad(spec.rot)
+    local cr, sr = math.cos(r), math.sin(r)
+    local R, F, U, P                                        -- the frame's right, forward, up and origin
+    if frame and DoesEntityExist(frame) then               -- a tilted printer: follow its real axes
+        F, R, U, P = GetEntityMatrix(frame)
+    else
+        local h = math.rad(heading)
+        R, F, U, P = vec3(math.cos(h), math.sin(h), 0.0), vec3(-math.sin(h), math.cos(h), 0.0), vec3(0.0, 0.0, 1.0), coords
+    end
+    local fwd = F * cr - R * sr                             -- part's forward
+    local rgt = R * cr + F * sr                             -- part's right
     local mx, my = (spec.lo.x + spec.hi.x) / 2 * s, (spec.lo.y + spec.hi.y) / 2 * s      -- centre the model on its cell
-    local x = coords.x + rx * lx + fx * ly - qx * mx - ox * my
-    local y = coords.y + ry * lx + fy * ly - qy * mx - oy * my
-    local z = coords.z + lz - spec.lo.z * sz
-    SetEntityMatrix(o, ox * s, oy * s, 0.0, qx * s, qy * s, 0.0, 0.0, 0.0, sz, x, y, z)
+    local pos = P + R * lx + F * ly + U * (lz - spec.lo.z * sz) - rgt * mx - fwd * my
+    SetEntityMatrix(o, fwd.x * s, fwd.y * s, fwd.z * s, rgt.x * s, rgt.y * s, rgt.z * s, U.x * sz, U.y * sz, U.z * sz, pos.x, pos.y, pos.z)
 end
 
 local function place(p, o, spec, cell, growth, bed, shrink)
-    PlacePart(o, p.coords, p.heading, cell[1] * spec.step, BED_Y + cell[2] * spec.step, BED_Z + bed, spec, growth, shrink)
+    PlacePart(o, p.coords, p.heading, cell[1] * spec.step, BED_Y + cell[2] * spec.step, BED_Z + bed, spec, growth, shrink,
+              p.tilt and p.obj or nil)
 end
 
---- Solid only when the print is finished, the bed has settled and the prop is at its real size.
 local function solidNow(p, spec)
     return Config.PartCollision and not spec.block and p.status == 'done' and p.pose == 'done' and not p.moving and not p.holdParts
         and math.abs(spec.scale - 1.0) < 0.01

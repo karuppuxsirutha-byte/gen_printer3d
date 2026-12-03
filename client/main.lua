@@ -274,6 +274,7 @@ local function spawn(p)
     if obj == 0 then return end
     p.spawnedModel = name
     SetEntityHeading(obj, p.heading)
+    if p.tilt then SetEntityRotation(obj, p.tilt.x, p.tilt.y, p.heading, 2, true) end   -- fitted to sloped ground
     FreezeEntityPosition(obj, true)
     SetEntityInvincible(obj, true)
     p.obj, p.pose, p.want, p.moving, p.level = obj, nil, nil, false, nil
@@ -298,9 +299,11 @@ local function merge(pub)
         Printers[pub.id] = p
     end
     local moved = p.coords and (#(p.coords - pub.coords) > 0.01 or math.abs((p.heading or 0) - pub.heading) > 0.01)
-    for _, k in ipairs({ 'battery', 'job', 'output', 'reason', 'permanent', 'powered', 'seize' }) do p[k] = nil end  -- fields that may be absent
+    local oldTilt = p.tilt and (p.tilt.x .. ',' .. p.tilt.y) or ''
+    for _, k in ipairs({ 'battery', 'job', 'output', 'reason', 'permanent', 'powered', 'seize', 'tilt' }) do p[k] = nil end  -- fields that may be absent
     for k, v in pairs(pub) do p[k] = v end
     if p.job then p.job.at = GetGameTimer() end
+    if p.coords and (p.tilt and (p.tilt.x .. ',' .. p.tilt.y) or '') ~= oldTilt then moved = true end
     if moved or (p.obj and p.spawnedModel ~= (p.model or Config.Model)) then despawn(p) end   -- moved or another type
     updatePose(p)
     TriggerEvent('gen_printer3d:changed', p.id)

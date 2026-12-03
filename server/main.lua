@@ -103,7 +103,7 @@ end
 local function public(p)
     local j = p.job
     return {
-        id = p.id, coords = coordsOf(p), heading = p.h, name = p.name, locked = p.locked, mode = p.mode,
+        id = p.id, coords = coordsOf(p), heading = p.h, tilt = p.tilt, name = p.name, locked = p.locked, mode = p.mode,
         type = p.type, typeLabel = typeOf(p).label, model = typeOf(p).model or Config.Model,
         permanent = p.permanent or nil, powered = p.powered or nil,
         seize = typeOf(p).seize and true or nil,
@@ -145,8 +145,17 @@ local function canUse(src, p) return not p.locked or canManage(src, p) end
 
 -- persistence --------------------------------------------------------------------------------------------
 
+--- Tilt from the client (ground fit): { x = pitch, y = roll } in degrees, small, or nil.
+local function tiltOf(t)
+    if type(t) ~= 'table' and type(t) ~= 'vector2' then return nil end
+    local x, y = tonumber(t.x), tonumber(t.y)
+    if not x or not y or x ~= x or y ~= y or math.abs(x) > 15 or math.abs(y) > 15 then return nil end
+    if math.abs(x) < 0.05 and math.abs(y) < 0.05 then return nil end
+    return { x = x + 0.0, y = y + 0.0 }
+end
+
 local function dataOf(p)
-    return json.encode({ type = p.type, permanent = p.permanent, powered = p.powered,
+    return json.encode({ type = p.type, permanent = p.permanent, powered = p.powered, tilt = p.tilt,
                          name = p.name, locked = p.locked, mode = p.mode, battery = p.battery or false, charging = p.charging,
                          filament = p.filament, status = p.status, reason = p.reason, job = p.job, output = p.output, history = p.history })
 end
@@ -163,6 +172,7 @@ local function apply(p, d)
     p.powered = d.powered == true                         -- mains power: runs without a battery (one can still be put in)
     p.name = type(d.name) == 'string' and d.name or Config.Types[p.type].label
     p.locked = d.locked == true
+    p.tilt = tiltOf(d.tilt)
     p.mode = Config.Modes[d.mode] and d.mode or Config.DefaultMode
     p.battery = tonumber(d.battery) and clamp(tonumber(d.battery), 0.0, 100.0) or nil
     p.charging = Config.Charger and d.charging == true or false
@@ -602,7 +612,7 @@ local function typeOfItem(name)
     for key, t in pairs(Config.Types) do if t.item and t.item == name then return key end end
 end
 
-lib.callback.register('gen_printer3d:place', function(src, pos, heading, slot, admin, opts)
+lib.callback.register('gen_printer3d:place', function(src, pos, heading, slot, admin, opts, tilt)
     if not loaded then return false, 'Not ready yet.' end
     if tooSoon(src, 'place', 1000) then return false, 'Slow down.' end
     if type(pos) ~= 'vector3' or not (finite(pos.x) and finite(pos.y) and finite(pos.z) and finite(heading)) then
@@ -622,7 +632,7 @@ lib.callback.register('gen_printer3d:place', function(src, pos, heading, slot, a
         return false, ('You can only place %d printers.'):format(Config.MaxPerPlayer)
     end
 
-    local d = { mode = Config.DefaultMode, locked = Config.LockedByDefault, battery = Config.StartWithBattery, filament = Config.StartFilament }
+    local d = { mode = Config.DefaultMode, locked = Config.LockedByDefault, battery = Config.StartWithBattery, filament = Config.StartFilament, tilt = tiltOf(tilt) }
     if admin then
         d.type = Config.Types[opts.type] and opts.type or Config.DefaultType
         d.battery, d.filament = 100, Config.FilamentCapacity
@@ -754,6 +764,7 @@ end
 function Admin.move(p, arg)
     if type(arg) ~= 'table' or type(arg.pos) ~= 'vector3' or not finite(tonumber(arg.heading) or 0 / 0) then return nil, 'Invalid position.' end
     p.x, p.y, p.z, p.h = arg.pos.x, arg.pos.y, arg.pos.z, arg.heading % 360.0
+    p.tilt = tiltOf(arg.tilt)
     MySQL.update('UPDATE kar_printers SET x = ?, y = ?, z = ?, h = ? WHERE id = ?', { p.x, p.y, p.z, p.h, p.id })
     return 'Printer moved.'
 end

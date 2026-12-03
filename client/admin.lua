@@ -117,11 +117,11 @@ RegisterNUICallback('admin_move', function(data, cb)
     hide()
     CreateThread(function()
         local t = Config.Types[p.type] or Config.Types[Config.DefaultType]
-        PlaceGhost(t.model or Config.Model, function(pos, heading)
-            local ok, msg = lib.callback.await('gen_printer3d:adminDo', false, p.id, 'move', { pos = pos, heading = heading })
+        PlaceGhost(t.model or Config.Model, function(pos, heading, tilt)
+            local ok, msg = lib.callback.await('gen_printer3d:adminDo', false, p.id, 'move', { pos = pos, heading = heading, tilt = tilt })
             if ok then Notify(msg, 'success') end
             return ok, msg
-        end)
+        end, PRINTER_FEET)
         fetch()
         show()
     end)
