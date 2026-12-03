@@ -1,11 +1,34 @@
 Config = {}
 
 -- Prop ---------------------------------------------------------------------------------------------
-Config.Model = 'kar_printer3d'
+Config.Model = 'kar_printer3d'            -- the standard printer (every type below can use its own model)
 Config.AnimDict = 'kar_printer3d_anims'
 
+-- Printer types --------------------------------------------------------------------------------------
+-- label    name shown in menus           model   prop of this type (kar_printer3d = white, kar_printer3d_dark = black)
+-- item     inventory item that places a printer of this type (false = only admins can place it)
+-- recipes  ids of Config.Recipes this type can print (nil = all)
+-- alert    optional: chance (0-1) that starting a print alerts these jobs, with a blip for `blip` seconds
+-- seize    optional: jobs (name -> lowest grade) that may seize the printer (it is destroyed, its print is lost)
+-- noUse    optional: jobs that cannot use the touchscreen of this type
+Config.Types = {
+    standard = { label = '3D Printer', model = 'kar_printer3d', item = 'printer3d',
+                 recipes = { 'keychain', 'figurine', 'vase', 'stand', 'gear' } },
+    illegal  = { label = 'Modified 3D Printer', model = 'kar_printer3d_dark', item = 'printer3d_illegal',
+                 recipes = { 'lockpick', 'pistol_frame', 'suppressor', 'skimmer' },
+                 alert = { chance = 0.25, jobs = { 'police', 'sheriff' }, blip = 90 },
+                 seize = { police = 0, sheriff = 0 },
+                 noUse = { police = 0, sheriff = 0 } },
+}
+Config.TypeOrder = { 'standard', 'illegal' }
+Config.DefaultType = 'standard'
+
+-- Admin menu -----------------------------------------------------------------------------------------
+Config.AdminCommand = 'printeradmin'      -- admin menu: place permanent printers of every type, list / teleport / refill /
+                                          -- change / delete every printer (false = off). Needs Config.AdminAce.
+
 -- Items (add them to your inventory, see install/) ---------------------------------------------------
-Config.Item = 'printer3d'                 -- places a printer
+Config.Item = 'printer3d'                 -- places a standard printer (the item of every type is in Config.Types)
 Config.BatteryItem = 'printer_battery'    -- unique item, charge is stored in its metadata
 Config.FilamentItem = 'pla_filament'      -- one spool
 Config.Charger = false                    -- true: players can connect a charger to the printer (target + touchscreen)
@@ -58,8 +81,15 @@ Config.Recipes = {
       prop = 'kar_printer3d_stand', place = true },
     { id = 'gear',      label = 'Gear Set',        item = 'printed_gear',      count = 1, grams = 25,  time = 60,  category = 'Parts',
       prop = 'kar_printer3d_gear', place = true },
-    { id = 'lockpick',  label = 'Lockpick Handle', item = 'lockpick',          count = 1, grams = 20,  time = 75,  category = 'Parts',
+    -- modified printer (Config.Types.illegal)
+    { id = 'lockpick',     label = 'Lockpick Handle', item = 'lockpick',            count = 1, grams = 20, time = 75,  category = 'Tools',
       needs = { metalscrap = 2 }, prop = 'prop_tool_screwdvr01' },
+    { id = 'pistol_frame', label = 'Pistol Frame',    item = 'printed_pistolframe', count = 1, grams = 90, time = 300, category = 'Weapon Parts',
+      needs = { steel = 2, plastic = 3 }, prop = 'w_pi_pistol' },
+    { id = 'suppressor',   label = 'Suppressor Shell', item = 'printed_suppressor', count = 1, grams = 45, time = 200, category = 'Weapon Parts',
+      needs = { aluminum = 2 }, prop = 'w_at_pi_supp' },
+    { id = 'skimmer',      label = 'Card Skimmer',    item = 'printed_skimmer',     count = 1, grams = 15, time = 150, category = 'Electronics',
+      needs = { electronickit = 1, plastic = 1 }, prop = 'prop_cs_credit_card' },
 }
 
 -- Sand block -------------------------------------------------------------------------------------------------

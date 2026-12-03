@@ -72,6 +72,24 @@ local function recipeAllowed(src, r)
     return min ~= nil and grade >= min
 end
 
+--- Is the player's job in `list` (job name -> lowest grade)?
+local function jobIn(src, list)
+    if type(list) ~= 'table' then return false end
+    local name, grade = jobOf(src)
+    local min = name and list[name]
+    return min ~= nil and grade >= min
+end
+
+local function typeOf(p) return Config.Types[p.type] or Config.Types[Config.DefaultType] end
+
+--- May printers of this type print the recipe?
+local function typeAllows(p, rid)
+    local list = typeOf(p).recipes
+    if not list then return true end
+    for _, id in ipairs(list) do if id == rid then return true end end
+    return false
+end
+
 local function historyOf(p)
     local now, list = os.time(), {}
     for i, h in ipairs(p.history) do
@@ -86,6 +104,9 @@ local function public(p)
     local j = p.job
     return {
         id = p.id, coords = coordsOf(p), heading = p.h, name = p.name, locked = p.locked, mode = p.mode,
+        type = p.type, typeLabel = typeOf(p).label, model = typeOf(p).model or Config.Model,
+        permanent = p.permanent or nil, powered = p.powered or nil,
+        seize = typeOf(p).seize and true or nil,
         battery = p.battery and round(p.battery, 1), charging = p.charging, filament = math.floor(p.filament + 0.5),
         status = p.status, reason = p.reason,
         job = j and { recipe = j.recipe, label = j.label, item = j.item, qty = j.qty, progress = round(j.progress, 2), total = j.total,
@@ -125,7 +146,8 @@ local function canUse(src, p) return not p.locked or canManage(src, p) end
 -- persistence --------------------------------------------------------------------------------------------
 
 local function dataOf(p)
-    return json.encode({ name = p.name, locked = p.locked, mode = p.mode, battery = p.battery or false, charging = p.charging,
+    return json.encode({ type = p.type, permanent = p.permanent, powered = p.powered,
+                         name = p.name, locked = p.locked, mode = p.mode, battery = p.battery or false, charging = p.charging,
                          filament = p.filament, status = p.status, reason = p.reason, job = p.job, output = p.output, history = p.history })
 end
 
@@ -136,10 +158,14 @@ local function save(p, wait)
 end
 
 local function apply(p, d)
-    p.name = type(d.name) == 'string' and d.name or '3D Printer'
+    p.type = Config.Types[d.type] and d.type or Config.DefaultType
+    p.permanent = d.permanent == true                     -- placed by an admin: nobody owns it, it cannot be picked up
+    p.powered = d.powered == true                         -- mains power: needs no battery
+    p.name = type(d.name) == 'string' and d.name or Config.Types[p.type].label
     p.locked = d.locked == true
     p.mode = Config.Modes[d.mode] and d.mode or Config.DefaultMode
     p.battery = tonumber(d.battery) and clamp(tonumber(d.battery), 0.0, 100.0) or nil
+    if p.powered then p.battery = 100.0 end
     p.charging = Config.Charger and d.charging == true or false
     p.filament = clamp(tonumber(d.filament) or 0.0, 0.0, Config.FilamentCapacity)
     p.status = d.status or 'idle'
@@ -261,7 +287,7 @@ function PrinterTick(p, dt)
     end
     if p.status == 'printing' then
         local j, m = p.job, Config.Modes[p.mode]
-        if not p.charging then
+        if not p.charging and not p.powered then
             p.battery = math.max(0.0, (p.battery or 0.0) - Config.DrainPerMinute * m.drain / 60.0 * dt)
             if p.battery <= 0.0 then return pause(p, 'battery', 'the battery is empty.') end
         end
@@ -312,9 +338,11 @@ function Actions.print(src, p, arg)
     if not r or not qty or qty < 1 or qty > Config.MaxQuantity then return false, 'Invalid job.' end
     if p.status == 'done' then return false, 'Take the finished print out first.' end
     if p.status ~= 'idle' then return false, 'The printer is busy.' end
-    if not recipeAllowed(src, r) then return false, 'You do not know this design.' end
-    if not p.battery then return false, 'There is no battery in the printer.' end
-    if p.battery <= 0 and not p.charging then return false, 'The battery is empty.' end
+    if not recipeAllowed(src, r) or not typeAllows(p, r.id) then return false, 'You do not know this design.' end
+    if not p.powered then
+        if not p.battery then return false, 'There is no battery in the printer.' end
+        if p.battery <= 0 and not p.charging then return false, 'The battery is empty.' end
+    end
     if p.filament < r.grams * qty then
         return false, ('Not enough filament (%d g needed).'):format(r.grams * qty)
     end
@@ -334,6 +362,7 @@ function Actions.print(src, p, arg)
               unit = r.time, total = r.time * qty, gramsPerSecond = r.grams / r.time, needs = r.needs }
     p.status, p.reason = 'printing', nil
     push(p)
+    AlertJobs(p)
     return true, ('Printing %dx %s.'):format(qty * p.job.count, r.label)
 end
 
@@ -345,8 +374,10 @@ end
 
 function Actions.resume(_, p)
     if p.status ~= 'paused' then return false, 'Nothing is paused.' end
-    if not p.battery then return false, 'There is no battery in the printer.' end
-    if p.battery <= 0 and not p.charging then return false, 'The battery is empty.' end
+    if not p.powered then
+        if not p.battery then return false, 'There is no battery in the printer.' end
+        if p.battery <= 0 and not p.charging then return false, 'The battery is empty.' end
+    end
     if p.filament <= 0 then return false, 'Load filament first.' end
     p.status, p.reason = 'printing', nil
     push(p)
@@ -403,6 +434,7 @@ end
 
 --- Exchange the battery in one step; also works while a print is paused (e.g. because the battery is empty).
 function Actions.batterySwap(src, p)
+    if p.powered then return false, 'This printer runs on mains power.' end
     if not p.battery then return false, 'There is no battery in the printer.' end
     if p.status == 'printing' then return false, 'Pause the print first.' end
     local best = bestBattery(src)
@@ -419,6 +451,7 @@ function Actions.batterySwap(src, p)
 end
 
 function Actions.batteryIn(src, p)
+    if p.powered then return false, 'This printer runs on mains power.' end
     if p.battery then return false, 'There is already a battery in the printer.' end
     local best = bestBattery(src)
     if not best then return false, 'You need a printer battery.' end
@@ -429,6 +462,7 @@ function Actions.batteryIn(src, p)
 end
 
 function Actions.batteryOut(src, p)
+    if p.powered then return false, 'This printer runs on mains power.' end
     if not p.battery then return false, 'There is no battery in the printer.' end
     if p.status == 'done' then return false, 'Take the finished print out first.' end
     if p.status ~= 'idle' then return false, 'Stop the print first.' end
@@ -481,14 +515,16 @@ end
 
 function Actions.pickup(src, p)
     if not canManage(src, p) then return false, 'Only the owner can do that.' end
+    if p.permanent then return false, 'This printer is fixed in place.' end
     if p.status == 'done' then return false, 'Take the finished print out first.' end
     if p.status ~= 'idle' then return false, 'Stop the print first.' end
-    if not Config.Item then return false, 'Printers cannot be picked up.' end
+    local pickItem = typeOf(p).item
+    if not pickItem then return false, 'Printers cannot be picked up.' end
     local meta = { battery = p.battery and math.floor(p.battery + 0.5) or false, filament = math.floor(p.filament + 0.5),
                    mode = p.mode, name = p.name,
                    description = ('Battery: %s  \nFilament: %d g'):format(p.battery and ('%d%%'):format(math.floor(p.battery + 0.5)) or 'none',
                        math.floor(p.filament + 0.5)) }
-    if not KarInv.canCarry(src, Config.Item, 1) or not KarInv.add(src, Config.Item, 1, meta) then
+    if not KarInv.canCarry(src, pickItem, 1) or not KarInv.add(src, pickItem, 1, meta) then
         return false, 'You cannot carry the printer.'
     end
     Printers[p.id] = nil
@@ -505,6 +541,7 @@ lib.callback.register('gen_printer3d:act', function(src, id, action, arg)
     if tooSoon(src, 'act', 250) then return false, 'Slow down.' end
     if not near(src, p) then return false, 'You are too far away.' end
     if not canUse(src, p) then return false, 'This printer is locked.' end
+    if not isAdmin(src) and jobIn(src, typeOf(p).noUse) then return false, 'You cannot use this printer.' end
     if p.busy then return false, 'Someone else is using it.' end
     p.busy = true                               -- inventory calls may yield: nobody else acts on this printer meanwhile
     local ok, res, msg = pcall(fn, src, p, arg)
@@ -529,6 +566,7 @@ lib.callback.register('gen_printer3d:open', function(src, id)
     if not p then return nil, 'This printer no longer exists.' end
     if not near(src, p) then return nil, 'You are too far away.' end
     if not canUse(src, p) then return nil, 'This printer is locked.' end
+    if not isAdmin(src) and jobIn(src, typeOf(p).noUse) then return nil, 'You cannot use this printer.' end
     local recipes, have = {}, {}
     local function count(item)
         if have[item] == nil then have[item] = KarInv.count(src, item) end
@@ -536,21 +574,23 @@ lib.callback.register('gen_printer3d:open', function(src, id)
     end
     for _, rid in ipairs(RecipeOrder) do
         local r = Recipes[rid]
-        if recipeAllowed(src, r) then
+        if recipeAllowed(src, r) and typeAllows(p, rid) then
             local needs = {}
             for item, n in pairs(r.needs or {}) do needs[#needs + 1] = { item = item, label = itemLabel(item), count = n, have = count(item) } end
             recipes[#recipes + 1] = { id = r.id, label = r.label, item = r.item, count = r.count or 1, grams = r.grams, time = r.time,
                                       category = r.category or 'Other', needs = needs }
         end
     end
-    return { state = public(p), recipes = recipes, manage = canManage(src, p), spools = count(Config.FilamentItem),
+    return { state = public(p), recipes = recipes, manage = canManage(src, p), pickup = typeOf(p).item and not p.permanent or false,
+             spools = count(Config.FilamentItem),
              batteries = count(Config.BatteryItem) }
 end)
 
 -- placing --------------------------------------------------------------------------------------------------
 
 local function createPrinter(src, pos, heading, d)
-    local p = apply({ id = newId(), x = pos.x, y = pos.y, z = pos.z, h = heading % 360.0, owner = identifier(src) }, d)
+    local owner = not d.permanent and src and identifier(src) or nil
+    local p = apply({ id = newId(), x = pos.x, y = pos.y, z = pos.z, h = heading % 360.0, owner = owner }, d)
     Printers[p.id] = p
     MySQL.insert('INSERT INTO kar_printers (id, x, y, z, h, owner, data) VALUES (?, ?, ?, ?, ?, ?, ?)',
         { p.id, p.x, p.y, p.z, p.h, p.owner, dataOf(p) })
@@ -559,7 +599,12 @@ local function createPrinter(src, pos, heading, d)
     return p
 end
 
-lib.callback.register('gen_printer3d:place', function(src, pos, heading, slot, admin)
+--- The type an inventory item places (nil = not a printer item).
+local function typeOfItem(name)
+    for key, t in pairs(Config.Types) do if t.item and t.item == name then return key end end
+end
+
+lib.callback.register('gen_printer3d:place', function(src, pos, heading, slot, admin, opts)
     if not loaded then return false, 'Not ready yet.' end
     if tooSoon(src, 'place', 1000) then return false, 'Slow down.' end
     if type(pos) ~= 'vector3' or not (finite(pos.x) and finite(pos.y) and finite(pos.z) and finite(heading)) then
@@ -569,7 +614,7 @@ lib.callback.register('gen_printer3d:place', function(src, pos, heading, slot, a
     if ped == 0 or #(GetEntityCoords(ped) - pos) > Config.PlaceMaxDistance + 2.0 then return false, 'Too far away.' end
     admin = admin == true
     if admin and not isAdmin(src) then return false, 'You are not allowed to do that.' end
-    if not admin and not Config.Item then return false, 'Not available.' end
+    opts = type(opts) == 'table' and opts or {}
     local me, mine = identifier(src), 0
     for _, p in pairs(Printers) do
         if #(coordsOf(p) - pos) < Config.MinSpacing then return false, 'Too close to another printer.' end
@@ -581,26 +626,158 @@ lib.callback.register('gen_printer3d:place', function(src, pos, heading, slot, a
 
     local d = { mode = Config.DefaultMode, locked = Config.LockedByDefault, battery = Config.StartWithBattery, filament = Config.StartFilament }
     if admin then
+        d.type = Config.Types[opts.type] and opts.type or Config.DefaultType
         d.battery, d.filament = 100, Config.FilamentCapacity
+        d.permanent, d.powered, d.locked = opts.permanent == true, opts.powered == true, opts.locked == true
+        if type(opts.name) == 'string' and opts.name:match('%S') then d.name = opts.name:sub(1, 24) end
     else
         local item = slot and KarInv.getSlot(src, slot)
-        if not item or item.name ~= Config.Item then item = KarInv.find(src, Config.Item)[1] end
+        if not item or not typeOfItem(item.name) then
+            for _, key in ipairs(Config.TypeOrder) do
+                local t = Config.Types[key]
+                item = t and t.item and KarInv.find(src, t.item)[1]
+                if item then break end
+            end
+        end
         if not item then return false, 'You need a 3D printer.' end
+        d.type = typeOfItem(item.name)
         local m = item.metadata
         if m.filament ~= nil then               -- it was picked up before: same battery, filament, name and mode
             d.battery, d.filament, d.mode, d.name = m.battery, m.filament, m.mode, m.name
         end
-        if not KarInv.remove(src, Config.Item, 1, nil, item.slot) then return false, 'You need a 3D printer.' end
+        if not KarInv.remove(src, item.name, 1, nil, item.slot) then return false, 'You need a 3D printer.' end
     end
-    createPrinter(src, pos, heading, d)
+    local p = createPrinter(src, pos, heading, d)
+    if admin then print(('[%s] %s placed printer %s (%s%s)'):format(RES, GetPlayerName(src) or src, p.id, p.type, p.permanent and ', permanent' or '')) end
     return true
 end)
 
 if Config.PlaceCommand then
-    lib.addCommand(Config.PlaceCommand, { help = 'Place a 3D printer (admin)', restricted = 'group.admin' }, function(src)
-        if src > 0 then TriggerClientEvent('gen_printer3d:adminPlace', src) end
+    lib.addCommand(Config.PlaceCommand, { help = 'Place a 3D printer (admin)', restricted = 'group.admin',
+        params = { { name = 'type', type = 'string', help = 'printer type (standard, illegal, ...)', optional = true } } }, function(src, args)
+        if src > 0 then TriggerClientEvent('gen_printer3d:adminPlace', src, { type = args.type }) end
     end)
 end
 lib.addAce('group.admin', Config.AdminAce)
 
-if Config.Item then KarInv.usable({ Config.Item }) end
+do
+    local items = {}
+    for _, t in pairs(Config.Types) do if t.item then items[#items + 1] = t.item end end
+    if #items > 0 then KarInv.usable(items) end
+end
+
+-- police alert / seizing ---------------------------------------------------------------------------------------
+
+--- A print started on a printer whose type has `alert`: with its chance, tell everyone with one of its jobs.
+function AlertJobs(p)
+    local a = typeOf(p).alert
+    if not a or math.random() > (a.chance or 0) then return end
+    local jobs = {}
+    for _, j in ipairs(a.jobs or {}) do jobs[j] = true end
+    for _, id in ipairs(GetPlayers()) do
+        local name = jobOf(tonumber(id))
+        if name and jobs[name] then TriggerClientEvent('gen_printer3d:alert', id, coordsOf(p), a.blip or 60) end
+    end
+end
+
+lib.callback.register('gen_printer3d:seize', function(src, id)
+    local p = type(id) == 'string' and Printers[id]
+    if not p then return false, 'This printer no longer exists.' end
+    if tooSoon(src, 'seize', 1000) then return false, 'Slow down.' end
+    if not near(src, p) then return false, 'You are too far away.' end
+    if not (jobIn(src, typeOf(p).seize) or isAdmin(src)) then return false, 'You are not allowed to do that.' end
+    if p.permanent and not isAdmin(src) then return false, 'This printer is fixed in place.' end
+    if p.busy then return false, 'Someone is using it.' end
+    Printers[p.id] = nil
+    p.removed = true
+    MySQL.update('DELETE FROM kar_printers WHERE id = ?', { p.id })
+    TriggerClientEvent('gen_printer3d:removed', -1, p.id)
+    notifyOwner(p, ('%s was seized.'):format(p.name), 'error')
+    print(('[%s] %s seized printer %s (%s)'):format(RES, GetPlayerName(src) or src, p.id, p.type))
+    return true, 'Printer seized.'
+end)
+
+-- admin menu -----------------------------------------------------------------------------------------------------
+
+lib.callback.register('gen_printer3d:adminList', function(src)
+    if not isAdmin(src) then return nil end
+    local ped, list = GetPlayerPed(src), {}
+    local me = ped ~= 0 and GetEntityCoords(ped) or vec3(0, 0, 0)
+    for _, p in pairs(Printers) do
+        list[#list + 1] = { id = p.id, name = p.name, type = p.type, typeLabel = typeOf(p).label, owner = p.owner,
+                            permanent = p.permanent, powered = p.powered, locked = p.locked, status = p.status,
+                            battery = p.battery and math.floor(p.battery + 0.5), filament = math.floor(p.filament + 0.5),
+                            coords = coordsOf(p), heading = p.h, distance = math.floor(#(coordsOf(p) - me) + 0.5) }
+    end
+    table.sort(list, function(a, b) return a.distance < b.distance end)
+    return list
+end)
+
+local Admin = {}
+function Admin.refill(p)
+    p.battery, p.filament = 100.0, Config.FilamentCapacity + 0.0
+    if p.status == 'paused' and (p.reason == 'battery' or p.reason == 'filament') then p.status, p.reason = 'printing', nil end
+    return 'Battery and filament refilled.'
+end
+function Admin.type(p, key)
+    if not Config.Types[key] then return nil, 'Unknown type.' end
+    if p.job and not typeAllows({ type = key }, p.job.recipe) then return nil, 'Stop the print first: that type cannot print it.' end
+    p.type = key
+    return ('Type: %s.'):format(Config.Types[key].label)
+end
+function Admin.permanent(p, on)
+    p.permanent = on == true
+    if p.permanent then p.owner = nil end
+    return p.permanent and 'The printer is permanent now.' or 'The printer is no longer permanent (no owner: only admins manage it).'
+end
+function Admin.powered(p, on)
+    p.powered = on == true
+    if p.powered then p.battery = 100.0 end
+    return p.powered and 'Mains power on.' or 'Mains power off: it runs on its battery.'
+end
+function Admin.lock(p, on)
+    p.locked = on == true
+    return p.locked and 'Printer locked.' or 'Printer unlocked.'
+end
+function Admin.rename(p, name)
+    if type(name) ~= 'string' then return nil, 'Invalid name.' end
+    name = name:gsub('[%c<>~^]', ''):gsub('^%s+', ''):gsub('%s+$', '')
+    local len = utf8.len(name)
+    if not len or len < 1 or len > 24 then return nil, 'Use 1 to 24 characters.' end
+    p.name = name
+    return 'Renamed.'
+end
+function Admin.move(p, arg)
+    if type(arg) ~= 'table' or type(arg.pos) ~= 'vector3' or not finite(tonumber(arg.heading) or 0 / 0) then return nil, 'Invalid position.' end
+    p.x, p.y, p.z, p.h = arg.pos.x, arg.pos.y, arg.pos.z, arg.heading % 360.0
+    MySQL.update('UPDATE kar_printers SET x = ?, y = ?, z = ?, h = ? WHERE id = ?', { p.x, p.y, p.z, p.h, p.id })
+    return 'Printer moved.'
+end
+
+lib.callback.register('gen_printer3d:adminDo', function(src, id, op, arg)
+    if not isAdmin(src) then return false, 'You are not allowed to do that.' end
+    local p = type(id) == 'string' and Printers[id]
+    if not p then return false, 'This printer no longer exists.' end
+    if op == 'delete' then
+        Printers[p.id] = nil
+        p.removed = true
+        MySQL.update('DELETE FROM kar_printers WHERE id = ?', { p.id })
+        TriggerClientEvent('gen_printer3d:removed', -1, p.id)
+        print(('[%s] %s deleted printer %s'):format(RES, GetPlayerName(src) or src, p.id))
+        return true, 'Printer deleted.'
+    end
+    local fn = type(op) == 'string' and rawget(Admin, op)
+    if not fn then return false, 'Unknown action.' end
+    if p.busy then return false, 'Someone is using it, try again.' end
+    local msg, err = fn(p, arg)
+    if not msg then return false, err end
+    push(p)
+    save(p)
+    return true, msg
+end)
+
+if Config.AdminCommand then
+    lib.addCommand(Config.AdminCommand, { help = '3D printer admin menu', restricted = 'group.admin' }, function(src)
+        if src > 0 then TriggerClientEvent('gen_printer3d:adminMenu', src) end
+    end)
+end

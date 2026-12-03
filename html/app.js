@@ -124,6 +124,7 @@ function statusText() {                         // [white part, coloured part, c
   return ['Ready to ', 'Print', ''];
 }
 function batteryText() {
+  if (S.powered) return 'Mains power, no battery needed';
   if (!hasBat()) return 'Not inserted';
   if (S.charging) return S.battery >= 100 ? 'Fully charged' : `Charging, full in ${S.chargeMinutes} min`;
   return `About ${S.minutes} min of printing left`;
@@ -195,8 +196,8 @@ const V = {
         el('div', { class: 'statrow' }, stat('Spools with you', `${D.spools}`), stat('One spool', `${C.spool} g`)),
         el('button', { class: 'go', disabled: !canLoad || D.spools < 1, onclick: () => act('filament') }, !canLoad ? 'Still enough loaded' : D.spools < 1 ? 'No spool with you' : 'Load Spool')),
       el('section', { class: 'card' + (low() ? ' gold' : '') }, head('bolt', 'Battery ', 'Pack', batteryText()), el('b', { class: 'huge num' }, hasBat() ? `${pct()}%` : '--'), segments(pct(), low() ? 'gold' : ''),
-        el('div', { class: 'statrow' }, stat('Batteries with you', `${D.batteries}`), stat('State', !hasBat() ? 'Removed' : S.charging ? 'Charging' : 'On battery')),
-        el('div', { class: 'btns' },
+        el('div', { class: 'statrow' }, stat('Batteries with you', `${D.batteries}`), stat('State', S.powered ? 'Mains power' : !hasBat() ? 'Removed' : S.charging ? 'Charging' : 'On battery')),
+        S.powered ? null : el('div', { class: 'btns' },
           hasBat() ? el('button', { class: 'go', disabled: S.status === 'printing' || D.batteries < 1, onclick: () => act('batterySwap') }, 'Swap Battery')
             : el('button', { class: 'go', disabled: D.batteries < 1, onclick: () => act('batteryIn') }, D.batteries < 1 ? 'No battery with you' : 'Insert Battery'),
           hasBat() ? el('button', { disabled: S.status !== 'idle', onclick: () => act('batteryOut') }, 'Remove') : null,
@@ -227,7 +228,7 @@ function startDialog(r) {
     const fresh = D.recipes.find(x => x.id === r.id);
     if (!fresh) return closeModal();
     r = fresh;
-    const g = need(r), t = r.time * qty / S.speed, drain = S.charging ? 0 : t / 60 * C.drain * modeOf(S.mode).drain;
+    const g = need(r), t = r.time * qty / S.speed, drain = S.charging || S.powered ? 0 : t / 60 * C.drain * modeOf(S.mode).drain;
     const why = S.status !== 'idle' ? 'Printer is busy' : g > S.filament ? 'Not enough filament' : r.needs.some(n => n.have < n.count * qty) ? 'Missing items' : '';
     const steps = [...new Set([1, 2, 3, 5, C.maxQty])].filter(n => n <= C.maxQty);
     modal('Start Print', [
@@ -236,7 +237,7 @@ function startDialog(r) {
       el('div', { class: 'pills' }, steps.map(n => el('button', { class: qty === n ? 'on goldpill' : '', onclick: () => { qty = n; beep(); modalPaint(); } }, `${n}x`)),
         el('button', { disabled: qty <= 1, onclick: () => { qty--; beep(); modalPaint(); } }, '−'), el('button', { disabled: qty >= C.maxQty, onclick: () => { qty++; beep(); modalPaint(); } }, '+')),
       el('div', { class: 'note' }, el('div', {}, el('b', {}, `${r.label} x${qty * r.count}`), el('small', {}, r.needs.length ? r.needs.map(n => `${n.label || n.item} ${n.have} / ${n.count * qty}`).join(', ') : 'No extra items needed')), el('b', { class: 'huge num' }, time(t))),
-      el('div', { class: 'statrow' }, stat('Filament', `${g} / ${S.filament} g`, g > S.filament ? 'bad' : ''), stat('Battery', S.charging ? 'On charger' : `-${Math.ceil(drain)}%`, hasBat() && drain > S.battery ? 'bad' : ''), stat('Mode', S.modeLabel)),
+      el('div', { class: 'statrow' }, stat('Filament', `${g} / ${S.filament} g`, g > S.filament ? 'bad' : ''), stat('Battery', S.powered ? 'Mains power' : S.charging ? 'On charger' : `-${Math.ceil(drain)}%`, hasBat() && drain > S.battery ? 'bad' : ''), stat('Mode', S.modeLabel)),
       hasBat() && drain > S.battery ? el('p', { class: 'bad' }, 'The battery will not last: the print will pause until you swap it.') : null],
     el('button', { class: 'go', disabled: !!why, onclick: async () => { const x = await act('print', { recipe: r.id, qty }); if (x.ok) { closeModal(); go('home'); } } }, why || `Print ${qty}x`));
   };
@@ -252,7 +253,7 @@ function draw(force) {
   if (!S || (!D && tab !== 'home')) return;
   $('#name').textContent = S.name;
   $('#lockIcon').hidden = !S.locked;
-  $('#topPct').textContent = hasBat() ? `${pct()}%` : 'No battery';
+  $('#topPct').textContent = S.powered ? 'Mains' : hasBat() ? `${pct()}%` : 'No battery';
   $('#topBat').className = 'chip' + (low() || !hasBat() ? ' gold' : '');
   const n = signature();
   if (!force && n === sig) {

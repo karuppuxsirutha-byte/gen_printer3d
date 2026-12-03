@@ -15,12 +15,27 @@ The **real prop** of the design grows on the print bed (`prop` of each recipe in
 
 The prop animates with its state, and its own screens and LEDs show the live progress and charge.
 
+## Printer types
+`Config.Types` defines what kinds of printer exist. Each type has its own model, item and designs:
+- **standard** (`printer3d`): the white printer. Keychains, figurines, vases, phone stands, gears.
+- **illegal** (`printer3d_illegal`): the black "modified" printer. Lockpicks, pistol frames, suppressor shells, card skimmers (they need materials: `metalscrap`, `steel`, `plastic`, `aluminum`, `electronickit`).
+  Starting a print has a 25% chance to alert police and sheriff with a map blip. Police and sheriff can **seize** it (target option), and cannot use its touchscreen.
+
+Add your own types the same way (any model, any recipe list, optional `alert`, `seize`, `noUse`).
+
+## Admin menu
+`/printeradmin` (ace `printer3d.admin`):
+- **Place a printer** of any type. Options: name, **permanent** (no owner, players cannot pick it up, survives restarts like every printer), **mains power** (never needs a battery), locked.
+- **All printers** / **nearest printer**: teleport, set waypoint, move it, refill battery and filament, change its type, toggle permanent / mains power / lock, rename, delete.
+
+`/placeprinter [type]` still places a printer quickly (owned by the admin).
+
 ## Requirements
 OneSync, ox_lib, ox_target, oxmysql. Any inventory works (see `bridge/`); none is a dependency.
 
 ## Install
 1. Put `gen_printer3d` in `resources/` and `ensure gen_printer3d` after ox_lib, ox_target and oxmysql. The tables `kar_printers`, `kar_sand_blocks` and `kar_printed_props` are created automatically.
-2. ox_inventory: add `install/ox_items.lua` to `ox_inventory/data/items.lua` and copy `install/images` to `ox_inventory/web/images`. Other inventories: add the same items as normal items; `printer3d` and `printer_battery` must be unique (not stackable).
+2. ox_inventory: add `install/ox_items.lua` (the printers, battery, filament, hammer and every printed item) to `ox_inventory/data/items.lua` and copy `install/images` to `ox_inventory/web/images`. Other inventories: add the same items as normal items; `printer3d` and `printer_battery` must be unique (not stackable).
 3. Give admins the ace: `add_ace group.admin printer3d.admin allow`. They may manage every printer and use `/placeprinter`, which places a full printer without an item.
 4. Restart the inventory first, then `gen_printer3d` (print designs whose item is not registered yet are hidden until the next restart).
 
@@ -32,7 +47,7 @@ Everything else is in `config.lua`: recipes (with optional extra items and job l
 - All printers share one screen texture, so every printer in view shows the state of the **nearest** one.
 - Printing stops while the server is off and continues where it was.
 - Stopping a print keeps the finished pieces; extra items of pieces that had not started come back, filament that was used does not.
-- The streamed models keep the `kar_printer3d*` names (`kar_printer3d`, `_auto`, `_sand`, `_crack1`, `_crack2`, `_rubble`, `_gear`, `_stand`, `_anims`, `_props.ytyp`).
+- The streamed models keep the `kar_printer3d*` names (`kar_printer3d`, `_dark`, `_auto`, `_sand`, `_crack1`, `_crack2`, `_rubble`, `_gear`, `_stand`, `_anims`, `_props.ytyp`).
 - The prop `kar_printer3d_auto` plays the printing loop on its own: place it in a ymap as decoration, no script involved.
 
 ## Exports (client)

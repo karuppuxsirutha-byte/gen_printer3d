@@ -15,7 +15,10 @@ local function aimPoint()
     local ray = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, ghost, 4)
     local _, hit, coords, normal, ent = GetShapeTestResult(ray)
     if hit ~= 1 or normal.z < 0.9 then return nil end                       -- flat surfaces only
-    if ent ~= 0 and GetEntityType(ent) == 3 and GetEntityModel(ent) == joaat(Config.Model) then return nil end
+    if ent ~= 0 and GetEntityType(ent) == 3 then                             -- not on top of another printer
+        local m = GetEntityModel(ent)
+        for _, t in pairs(Config.Types) do if m == joaat(t.model or Config.Model) then return nil end end
+    end
     if #(coords - GetEntityCoords(cache.ped)) > Config.PlaceMaxDistance then return nil end
     return coords
 end
@@ -67,23 +70,34 @@ function PlaceGhost(modelName, confirm)
     ghost = nil
 end
 
-local function placePrinter(slot, admin)
-    PlaceGhost(Config.Model, function(pos, heading)
-        return lib.callback.await('gen_printer3d:place', false, pos, heading, slot, admin)
+--- Place a printer of type `key`. Admins pass opts { type, permanent, powered, locked, name }.
+function PlacePrinter(slot, admin, key, opts)
+    local t = Config.Types[key] or Config.Types[Config.DefaultType]
+    PlaceGhost(t.model or Config.Model, function(pos, heading)
+        return lib.callback.await('gen_printer3d:place', false, pos, heading, slot, admin, opts)
     end)
 end
 
--- ox_inventory: items.lua -> client = { export = 'gen_printer3d.usePrinter' }
+local function typeOfItem(name)
+    for key, t in pairs(Config.Types) do if t.item and t.item == name then return key end end
+end
+
+-- ox_inventory: items.lua -> client = { export = 'gen_printer3d.usePrinter' } (the same export for every printer item)
 exports('usePrinter', function(data, slot)
-    local s = type(slot) == 'table' and slot.slot or (type(data) == 'table' and data.slot) or nil
-    CreateThread(function() placePrinter(s, false) end)
+    local s = type(slot) == 'table' and slot.slot or tonumber(slot) or (type(data) == 'table' and data.slot) or nil
+    local name = type(data) == 'table' and data.name or type(slot) == 'table' and slot.name or nil
+    CreateThread(function() PlacePrinter(s, false, typeOfItem(name)) end)
 end)
 
 -- every other inventory: the server bridge sends the use here
-if Config.Item then KarUseExport(Config.Item, 'usePrinter') end
+for _, t in pairs(Config.Types) do
+    if t.item then KarUseExport(t.item, 'usePrinter') end
+end
 
-RegisterNetEvent('gen_printer3d:adminPlace', function()
-    CreateThread(function() placePrinter(nil, true) end)
+RegisterNetEvent('gen_printer3d:adminPlace', function(opts)
+    opts = type(opts) == 'table' and opts or {}
+    if opts.type and not Config.Types[opts.type] then return Notify(('Unknown printer type "%s".'):format(opts.type)) end
+    CreateThread(function() PlacePrinter(nil, true, opts.type, opts) end)
 end)
 
 AddEventHandler('onResourceStop', function(name)

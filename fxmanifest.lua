@@ -3,8 +3,8 @@ game 'gta5'
 lua54 'yes'
 
 name 'gen_printer3d'
-description 'Battery-powered 3D printer: placeable animated prop, touchscreen, print jobs, filament, swappable battery. Synced and saved.'
-version '2.0.0'
+description 'Battery-powered 3D printers (standard + modified/illegal): placeable animated prop, touchscreen, print jobs, filament, swappable battery, admin menu. Synced and saved.'
+version '2.1.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -20,6 +20,7 @@ client_scripts {
     'client/touch.lua',
     'client/panel.lua',
     'client/placement.lua',
+    'client/admin.lua',
     'client/placed.lua',
     'client/blocks.lua',
 }

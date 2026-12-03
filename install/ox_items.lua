@@ -4,6 +4,11 @@
     label = '3D Printer', weight = 12000, stack = false, close = true, consume = 0,
     client = { export = 'gen_printer3d.usePrinter' },
 },
+['printer3d_illegal'] = {
+    label = 'Modified 3D Printer', weight = 12000, stack = false, close = true, consume = 0,
+    description = 'Black, untraceable firmware. Prints what the normal one refuses.',
+    client = { export = 'gen_printer3d.usePrinter' },
+},
 ['printer_battery'] = { label = 'Printer Battery', weight = 3000, stack = false, close = true, description = 'Rechargeable pack for the 3D printer.' },
 ['pla_filament'] = { label = 'PLA Filament (white)', weight = 1000, stack = true, close = true, description = '1 kg spool.' },
 
@@ -19,3 +24,8 @@
 
 -- tool to crack sand blocks open (Config.CrackItem); not used up
 ['hammer'] = { label = 'Hammer', weight = 800, stack = false, close = true, description = 'Cracks printed sand blocks open.' },
+
+-- printed on the modified printer (Config.Types.illegal)
+['printed_pistolframe'] = { label = 'Pistol Frame', weight = 300, stack = true, close = true, description = 'A printed, unregistered pistol frame.' },
+['printed_suppressor'] = { label = 'Suppressor Shell', weight = 200, stack = true, close = true, description = 'A printed suppressor housing.' },
+['printed_skimmer'] = { label = 'Card Skimmer', weight = 100, stack = true, close = true, description = 'Fits over an ATM card slot.' },

@@ -172,6 +172,43 @@ local function gesture(p, action, arg, ms)
     return ok
 end
 
+-- the player's job (for the seize option; the server checks it again) ------------------------------------------
+
+function PlayerJob()
+    local ok, name, grade = pcall(function()
+        if GetResourceState('qbx_core') == 'started' then
+            local j = exports.qbx_core:GetPlayerData().job
+            return j.name, j.grade.level
+        elseif GetResourceState('qb-core') == 'started' then
+            local j = exports['qb-core']:GetCoreObject().Functions.GetPlayerData().job
+            return j.name, j.grade.level
+        elseif GetResourceState('es_extended') == 'started' then
+            local j = exports.es_extended:getSharedObject().GetPlayerData().job
+            return j.name, j.grade
+        end
+    end)
+    if ok then return name, tonumber(grade) or 0 end
+end
+
+local function jobIn(list)
+    if type(list) ~= 'table' then return false end
+    local name, grade = PlayerJob()
+    local min = name and list[name]
+    return min ~= nil and grade >= min
+end
+
+local function typeOf(p) return Config.Types[p.type] or Config.Types[Config.DefaultType] end
+
+local function seize(id)
+    local p = Printers[id]
+    if not p or p.using then return end
+    local ok = lib.progressBar({ duration = 6000, label = 'Seizing the printer', useWhileDead = false, canCancel = true,
+        disable = { move = true, car = true, combat = true }, anim = { dict = 'mini@repair', clip = 'fixing_a_ped' } })
+    if not ok then return end
+    local done, msg = lib.callback.await('gen_printer3d:seize', false, id)
+    Notify(msg, done and 'success' or 'error')
+end
+
 -- target -----------------------------------------------------------------------------------------------------
 
 local function options(id)
@@ -190,21 +227,24 @@ local function options(id)
           canInteract = when(function(p) return p.status == 'done' end),
           onSelect = function() CreateThread(function() gesture(Printers[id], 'collect', nil, 2200) end) end },
         { name = 'gen_printer3d_batin', icon = 'fa-solid fa-car-battery', label = 'Insert battery', distance = d,
-          canInteract = when(function(p) return not p.battery end),
+          canInteract = when(function(p) return not p.powered and not p.battery end),
           onSelect = function() CreateThread(function() gesture(Printers[id], 'batteryIn', nil, 3500) end) end },
         { name = 'gen_printer3d_batout', icon = 'fa-solid fa-car-battery', label = 'Remove battery', distance = d,
-          canInteract = when(function(p) return p.battery and p.status == 'idle' end),
+          canInteract = when(function(p) return not p.powered and p.battery and p.status == 'idle' end),
           onSelect = function() CreateThread(function() gesture(Printers[id], 'batteryOut', nil, 3500) end) end },
         { name = 'gen_printer3d_swap', icon = 'fa-solid fa-arrows-rotate', label = 'Swap battery', distance = d,
-          canInteract = when(function(p) return p.battery and p.battery < 100 and p.status ~= 'printing' end),
+          canInteract = when(function(p) return not p.powered and p.battery and p.battery < 100 and p.status ~= 'printing' end),
           onSelect = function() CreateThread(function() gesture(Printers[id], 'batterySwap', nil, 3000) end) end },
         { name = 'gen_printer3d_filament', icon = 'fa-solid fa-circle-notch', label = 'Load filament spool', distance = d,
           canInteract = when(function(p) return p.filament + Config.SpoolGrams <= Config.FilamentCapacity end),
           onSelect = function() CreateThread(function() gesture(Printers[id], 'filament', nil, 2000) end) end },
     }
+    list[#list + 1] = { name = 'gen_printer3d_seize', icon = 'fa-solid fa-handcuffs', label = 'Seize printer', distance = d,
+          canInteract = when(function(p) return p.seize and not p.permanent and jobIn(typeOf(p).seize) end),
+          onSelect = function() CreateThread(function() seize(id) end) end }
     if Config.Charger then
         list[#list + 1] = { name = 'gen_printer3d_plug', icon = 'fa-solid fa-plug', label = 'Connect charger', distance = d,
-              canInteract = when(function(p) return p.battery and not p.charging end),
+              canInteract = when(function(p) return not p.powered and p.battery and not p.charging end),
               onSelect = function() CreateThread(function() gesture(Printers[id], 'charger', true, 1200) end) end }
         list[#list + 1] = { name = 'gen_printer3d_unplug', icon = 'fa-solid fa-plug-circle-xmark', label = 'Disconnect charger', distance = d,
               canInteract = when(function(p) return p.charging end),
@@ -216,9 +256,10 @@ end
 -- spawn / despawn ----------------------------------------------------------------------------------------------
 
 local function spawn(p)
-    local model = joaat(Config.Model)
+    local name = p.model or Config.Model
+    local model = joaat(name)
     if not IsModelInCdimage(model) then
-        if not p.warned then print(('[%s] model %s is not streamed'):format(RES, Config.Model)) end
+        if not p.warned then print(('[%s] model %s is not streamed'):format(RES, name)) end
         p.warned = true
         return
     end
@@ -228,6 +269,7 @@ local function spawn(p)
     local obj = CreateObjectNoOffset(model, c.x, c.y, c.z, false, false, false)
     SetModelAsNoLongerNeeded(model)
     if obj == 0 then return end
+    p.spawnedModel = name
     SetEntityHeading(obj, p.heading)
     FreezeEntityPosition(obj, true)
     SetEntityInvincible(obj, true)
@@ -252,11 +294,11 @@ local function merge(pub)
         p = {}
         Printers[pub.id] = p
     end
-    local moved = p.coords and #(p.coords - pub.coords) > 0.01
-    for _, k in ipairs({ 'battery', 'job', 'output', 'reason' }) do p[k] = nil end        -- fields that may be absent
+    local moved = p.coords and (#(p.coords - pub.coords) > 0.01 or math.abs((p.heading or 0) - pub.heading) > 0.01)
+    for _, k in ipairs({ 'battery', 'job', 'output', 'reason', 'permanent', 'powered', 'seize' }) do p[k] = nil end  -- fields that may be absent
     for k, v in pairs(pub) do p[k] = v end
     if p.job then p.job.at = GetGameTimer() end
-    if moved then despawn(p) end
+    if moved or (p.obj and p.spawnedModel ~= (p.model or Config.Model)) then despawn(p) end   -- moved or another type
     updatePose(p)
     TriggerEvent('gen_printer3d:changed', p.id)
 end
@@ -280,15 +322,36 @@ function ScreenState(p)
     return {
         id = p.id, name = p.name, status = p.status, reason = p.reason, locked = p.locked, mode = p.mode, modeLabel = m.label,
         battery = p.battery, charging = p.charging, filament = p.filament, capacity = Config.FilamentCapacity,
-        minutes = p.battery and math.floor(p.battery / (Config.DrainPerMinute * m.drain) + 0.5) or 0,
+        minutes = p.powered and 0 or p.battery and math.floor(p.battery / (Config.DrainPerMinute * m.drain) + 0.5) or 0,
         chargeMinutes = p.battery and math.ceil((100 - p.battery) / Config.ChargePerMinute) or 0,
         job = j and { label = j.label, item = j.item, qty = j.qty, percent = j.total > 0 and progress / j.total * 100 or 0,
                       left = math.max(0, math.ceil((j.total - progress) / m.speed)) } or nil,
         output = p.output, speed = m.speed, history = p.history, block = Config.SandBlock == true,
+        powered = p.powered == true, permanent = p.permanent == true, typeLabel = p.typeLabel,
     }
 end
 
 RegisterNetEvent('gen_printer3d:state', function(pub) merge(pub) end)
+
+RegisterNetEvent('gen_printer3d:alert', function(coords, seconds)
+    if type(coords) ~= 'vector3' then return end
+    Notify('Suspicious 3D printing reported. Check your map.', 'warning')
+    PlaySoundFrontend(-1, 'Event_Start_Text', 'GTAO_FM_Events_Soundset', false)
+    local area = AddBlipForRadius(coords.x + math.random(-40, 40), coords.y + math.random(-40, 40), coords.z, 90.0)
+    SetBlipColour(area, 1)
+    SetBlipAlpha(area, 110)
+    local blip = AddBlipForCoord(GetBlipCoords(area))
+    SetBlipSprite(blip, 161)
+    SetBlipColour(blip, 1)
+    SetBlipScale(blip, 0.9)
+    BeginTextCommandSetBlipName('STRING')
+    AddTextComponentSubstringPlayerName('Illegal 3D printing')
+    EndTextCommandSetBlipName(blip)
+    SetTimeout((tonumber(seconds) or 60) * 1000, function()
+        RemoveBlip(area)
+        RemoveBlip(blip)
+    end)
+end)
 
 RegisterNetEvent('gen_printer3d:removed', function(id)
     local p = Printers[id]

@@ -3,7 +3,7 @@
 -- of the nearest printer (or of the one being used, see client/touch.lua).
 
 local RES = GetCurrentResourceName()
-local TXD, TEX = 'kar_printer3d', 'bp3d_screens_d'
+local TXDS, TEX = { 'kar_printer3d', 'kar_printer3d_dark' }, 'bp3d_screens_d'   -- every printer model's texture dictionary
 local W, H = 1024, 2048                   -- atlas layout, see html/screen.html
 local SESSION = tostring(GetGameTimer() % 1000000)
 local IDLE_CLOSE = 20000
@@ -13,7 +13,7 @@ local txdName = 'gen_printer3d_rt' .. SESSION
 
 local function close()
     if not dui then return end
-    RemoveReplaceTexture(TXD, TEX)
+    for _, txd in ipairs(TXDS) do RemoveReplaceTexture(txd, TEX) end
     DestroyDui(dui)
     gen = gen + 1
     dui, ready, shownId, lastMsg, idleSince = nil, false, nil, nil, nil
@@ -29,16 +29,22 @@ local function open()
     CreateRuntimeTextureFromDuiHandle(txdHandle, tex, GetDuiHandle(dui))
     ready = false
     CreateThread(function()
-        RequestStreamedTextureDict(TXD, false)
+        for _, txd in ipairs(TXDS) do RequestStreamedTextureDict(txd, false) end
+        local function loaded()
+            for _, txd in ipairs(TXDS) do if not HasStreamedTextureDictLoaded(txd) then return false end end
+            return true
+        end
         local t = GetGameTimer() + 8000
-        while gen == mine and GetGameTimer() < t and not (HasStreamedTextureDictLoaded(TXD) and IsDuiAvailable(dui)) do Wait(50) end
+        while gen == mine and GetGameTimer() < t and not (loaded() and IsDuiAvailable(dui)) do Wait(50) end
         Wait(700)                          -- the page paints itself before the texture is swapped (no black flash)
         if gen ~= mine or not dui then return end
         ready = true
         Wait(250)
         if gen ~= mine or not dui then return end
-        RemoveReplaceTexture(TXD, TEX)
-        AddReplaceTexture(TXD, TEX, txdName, tex)
+        for _, txd in ipairs(TXDS) do
+            RemoveReplaceTexture(txd, TEX)
+            AddReplaceTexture(txd, TEX, txdName, tex)
+        end
     end)
 end
 
