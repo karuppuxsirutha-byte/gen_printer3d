@@ -220,6 +220,9 @@ local function options(id)
         end
     end
     local list = {
+        { name = 'gen_printer3d_peek', icon = 'fa-solid fa-eye', label = 'Check print', distance = d + 1.0,
+          canInteract = function() return Printers[id] ~= nil end,
+          onSelect = function() PeekPrinter(id) end },
         { name = 'gen_printer3d_open', icon = 'fa-solid fa-tablet-screen-button', label = 'Use touchscreen', distance = d,
           canInteract = when(function() return true end),
           onSelect = function() OpenPanel(id) end },

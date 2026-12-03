@@ -1,0 +1,104 @@
+/* Admin panel + print viewer. Flat charcoal panels, two-tone titles (white + lavender), slanted segment bars.
+   Font: Outfit (SIL Open Font License 1.1, fonts/OFL.txt), bundled. */
+@font-face { font-family: Outfit; src: url(fonts/Outfit.woff2) format("woff2"); font-weight: 100 900; }
+#admin, #peek { --a: min(1vh, .56vw); --bg: #1b1c21; --bg2: #23242b; --bg3: #2a2b33; --line: #33343c; --text: #eceef4; --mut: #8b8f9c;
+  --lav: #8f98ec; --lav2: #6f79d6; --yel: #f2c418; --grn: #4fd68a; --red: #ff5f6d;
+  font: 400 calc(var(--a) * 1.5)/1.35 Outfit, "Segoe UI", system-ui, sans-serif; color: var(--text); font-stretch: normal; }
+#admin *, #peek * { box-sizing: border-box; }
+#admin em, #peek em { font-style: normal; color: var(--lav); }
+#admin h2, #admin h3, #peek h2, #peek h3, #admin small, #peek small { font-stretch: normal; white-space: normal; color: inherit; line-height: 1.2; }
+#admin small, #peek small { color: var(--mut); }
+:is(#admin, #peek) .tag { margin: 0; }
+#admin h1, #admin h2, #admin h3, #peek h2 { margin: 0; font-weight: 700; }
+#admin small, #peek small { color: var(--mut); font-size: calc(var(--a) * 1.25); }
+#admin button, #admin input { font: inherit; color: inherit; }
+#admin button { min-height: 0; font-stretch: normal; cursor: pointer; border: 1px solid var(--line); background: var(--bg3); border-radius: 4px; padding: calc(var(--a) * .8) calc(var(--a) * 1.4); font-weight: 600; transition: background .12s, border-color .12s; }
+#admin button:hover:not(:disabled) { background: #33343e; }
+#admin button:disabled { opacity: .45; cursor: default; }
+#admin button:focus-visible, #admin input:focus-visible { outline: 2px solid var(--lav); outline-offset: 1px; }
+#admin input { background: #15161a; border: 1px solid var(--line); border-radius: 4px; padding: calc(var(--a) * .8) calc(var(--a) * 1.1); width: 100%; user-select: text; }
+#admin .bar { width: 100%; border: 0; text-transform: none; padding: calc(var(--a) * 1.15); font-size: calc(var(--a) * 1.55); }
+#admin .bar.lav { background: var(--lav); color: #14152b; } #admin .bar.lav:hover:not(:disabled) { background: #a5adf3; }
+#admin .bar.yel { background: var(--yel); color: #1c1702; } #admin .bar.yel:hover:not(:disabled) { background: #ffd53a; }
+#admin .bar.red { background: #3a1c21; color: var(--red); border: 1px solid #6a2a33; } #admin .bar.red:hover:not(:disabled) { background: #4d222a; }
+
+/* window */
+#admin { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8, 9, 12, .55); }
+:is(#admin, #peek) .aw { width: calc(var(--a) * 132); height: calc(var(--a) * 80); background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  display: grid; grid-template-rows: auto auto 1fr; overflow: hidden; box-shadow: 0 calc(var(--a) * 2) calc(var(--a) * 6) rgba(0, 0, 0, .55); }
+:is(#admin, #peek) .atop { display: flex; justify-content: space-between; align-items: center; padding: calc(var(--a) * 1.8) calc(var(--a) * 2.4) calc(var(--a) * 1.2); }
+:is(#admin, #peek) .atop h1 { font-size: calc(var(--a) * 2.6); letter-spacing: .01em; } :is(#admin, #peek) .atop small { display: block; margin-top: calc(var(--a) * .2); }
+:is(#admin, #peek) .atop .x { border: 0 !important; background: none !important; font-size: calc(var(--a) * 2.2); line-height: 1; padding: calc(var(--a) * .4) calc(var(--a) * .8) !important; color: var(--mut); } :is(#admin, #peek) .atop .x:hover { color: var(--text); }
+:is(#admin, #peek) .atabs { display: flex; gap: calc(var(--a) * .6); padding: 0 calc(var(--a) * 2.4); border-bottom: 1px solid var(--line); }
+:is(#admin, #peek) .atabs button { border: 0 !important; background: none !important; border-radius: 0 !important; color: var(--mut); padding: calc(var(--a) * 1) calc(var(--a) * 1.4) !important; position: relative; font-size: calc(var(--a) * 1.6); }
+:is(#admin, #peek) .atabs button.on { color: var(--text); } :is(#admin, #peek) .atabs button.on::after { content: ""; position: absolute; left: calc(var(--a) * 1); right: calc(var(--a) * 1); bottom: -1px; height: 3px; background: var(--lav); transform: skewX(-24deg); }
+:is(#admin, #peek) .abody { min-height: 0; display: grid; }
+
+/* list + detail */
+:is(#admin, #peek) .split { display: grid; grid-template-columns: calc(var(--a) * 56) 1fr; min-height: 0; }
+:is(#admin, #peek) .lside { border-right: 1px solid var(--line); display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+:is(#admin, #peek) .filters { padding: calc(var(--a) * 1.4) calc(var(--a) * 1.6); display: grid; gap: calc(var(--a) * .9); border-bottom: 1px solid var(--line); }
+:is(#admin, #peek) .chips { display: flex; gap: calc(var(--a) * .5); flex-wrap: wrap; }
+:is(#admin, #peek) .chips button { padding: calc(var(--a) * .35) calc(var(--a) * 1.1) !important; font-size: calc(var(--a) * 1.25); color: var(--mut); background: var(--bg2) !important; }
+:is(#admin, #peek) .chips button.on { color: #14152b; background: var(--lav) !important; border-color: var(--lav); }
+:is(#admin, #peek) .plist { overflow: auto; padding: calc(var(--a) * 1) calc(var(--a) * 1.2); display: grid; gap: calc(var(--a) * .7); align-content: start; min-height: 0; }
+:is(#admin, #peek) .prow { display: grid; grid-template-columns: 1fr auto; gap: calc(var(--a) * .35) calc(var(--a) * 1); padding: calc(var(--a) * 1) calc(var(--a) * 1.2); background: var(--bg2); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; text-align: left; }
+:is(#admin, #peek) .prow:hover { border-color: #4a4c58; } :is(#admin, #peek) .prow.on { border-color: var(--lav); background: #262838; }
+:is(#admin, #peek) .prow b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } :is(#admin, #peek) .prow .d { color: var(--mut); font-size: calc(var(--a) * 1.25); text-align: right; }
+:is(#admin, #peek) .prow .segs { grid-column: 1 / -1; }
+:is(#admin, #peek) .tags { display: flex; gap: calc(var(--a) * .4); flex-wrap: wrap; }
+:is(#admin, #peek) .tag { font-size: calc(var(--a) * 1.1); font-weight: 600; padding: calc(var(--a) * .1) calc(var(--a) * .6); border-radius: 3px; background: #30323c; color: #c3c7d4; }
+:is(#admin, #peek) .tag.illegal { background: #3a1c21; color: var(--red); } :is(#admin, #peek) .tag.perm { background: #2a2c45; color: var(--lav); } :is(#admin, #peek) .tag.mains { background: #3a3110; color: var(--yel); }
+:is(#admin, #peek) .tag.lock { background: #30323c; color: var(--mut); } :is(#admin, #peek) .tag.st-printing { background: #1f3a2b; color: var(--grn); } :is(#admin, #peek) .tag.st-paused { background: #3a3110; color: var(--yel); } :is(#admin, #peek) .tag.st-done { background: #2a2c45; color: var(--lav); }
+:is(#admin, #peek) .empty { color: var(--mut); text-align: center; padding: calc(var(--a) * 4) 0; }
+
+:is(#admin, #peek) .dside { overflow: auto; padding: calc(var(--a) * 2) calc(var(--a) * 2.4); display: grid; gap: calc(var(--a) * 1.6); align-content: start; min-height: 0; }
+:is(#admin, #peek) .dhead { display: flex; justify-content: space-between; align-items: start; gap: calc(var(--a) * 2); }
+:is(#admin, #peek) .dhead h2 { font-size: calc(var(--a) * 2.3); } :is(#admin, #peek) .dhead .clock { text-align: right; } :is(#admin, #peek) .clock b { display: block; font-size: calc(var(--a) * 3); font-weight: 700; color: var(--lav); line-height: 1; font-variant-numeric: tabular-nums; }
+:is(#admin, #peek) .card { background: var(--bg2); border: 1px solid var(--line); border-radius: 4px; padding: calc(var(--a) * 1.4) calc(var(--a) * 1.6); display: grid; gap: calc(var(--a) * 1.1); }
+:is(#admin, #peek) .card.yel { background: #2a2614; border-color: #5d5120; } :is(#admin, #peek) .card.grn { background: #1a2b22; border-color: #2c5c41; } :is(#admin, #peek) .card.red { background: #2d1a1e; border-color: #5e2a33; }
+:is(#admin, #peek) .card h3 { font-size: calc(var(--a) * 1.7); }
+:is(#admin, #peek) .stats { display: flex; gap: calc(var(--a) * 1.2) calc(var(--a) * 3); flex-wrap: wrap; } :is(#admin, #peek) .stat small { display: block; } :is(#admin, #peek) .stat b { font-weight: 600; font-size: calc(var(--a) * 1.6); font-variant-numeric: tabular-nums; } :is(#admin, #peek) .stat b.bad { color: var(--red); }
+:is(#admin, #peek) .segs { display: flex; gap: calc(var(--a) * .4); } :is(#admin, #peek) .segs i { flex: 1; height: calc(var(--a) * 1); background: #15161a; border: 1px solid var(--line); transform: skewX(-24deg); }
+:is(#admin, #peek) .segs i.on { background: var(--lav); border-color: var(--lav); } :is(#admin, #peek) .segs i.cur { background: var(--yel); border-color: var(--yel); }
+:is(#admin, #peek) .segs.small i { height: calc(var(--a) * .6); }
+:is(#admin, #peek) .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--a) * .8); } :is(#admin, #peek) .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--a) * .8); }
+:is(#admin, #peek) .tog { display: flex; justify-content: space-between; align-items: center; text-align: left; padding: calc(var(--a) * 1) calc(var(--a) * 1.3) !important; }
+:is(#admin, #peek) .tog span { display: grid; } :is(#admin, #peek) .tog small { font-weight: 400; }
+:is(#admin, #peek) .tog i { width: calc(var(--a) * 3.6); height: calc(var(--a) * 1.8); border-radius: 2px; background: #15161a; border: 1px solid var(--line); position: relative; flex: none; transform: skewX(-12deg); }
+:is(#admin, #peek) .tog i::after { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: 42%; background: #555866; transition: left .15s, background .15s; }
+:is(#admin, #peek) .tog.on i { border-color: var(--lav); } :is(#admin, #peek) .tog.on i::after { left: 54%; background: var(--lav); }
+:is(#admin, #peek) .typebtn.on { border-color: var(--lav) !important; background: #262838 !important; color: var(--lav); }
+:is(#admin, #peek) .row { display: flex; gap: calc(var(--a) * .8); } :is(#admin, #peek) .row > input { flex: 1; } :is(#admin, #peek) .row > button { flex: none; }
+
+/* place */
+:is(#admin, #peek) .place { padding: calc(var(--a) * 2) calc(var(--a) * 2.4); display: grid; grid-template-columns: 1fr calc(var(--a) * 44); gap: calc(var(--a) * 2.4); min-height: 0; overflow: auto; align-content: start; }
+:is(#admin, #peek) .types { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--a) * 1.2); align-content: start; }
+:is(#admin, #peek) .tcard { text-align: left; display: grid; gap: calc(var(--a) * .8); padding: calc(var(--a) * 1.6) !important; background: var(--bg2) !important; }
+:is(#admin, #peek) .tcard.on { border-color: var(--lav) !important; background: #262838 !important; } :is(#admin, #peek) .tcard.illegal.on { border-color: var(--red) !important; background: #2d1a1e !important; }
+:is(#admin, #peek) .tcard h3 { font-size: calc(var(--a) * 1.8); } :is(#admin, #peek) .tcard .sw { width: 100%; height: calc(var(--a) * 4); border-radius: 3px; border: 1px solid var(--line); }
+:is(#admin, #peek) .opts { display: grid; gap: calc(var(--a) * .9); align-content: start; }
+
+/* toast + confirm */
+:is(#admin, #peek) .atoast { position: absolute; left: 50%; bottom: calc(var(--a) * 3); transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--lav); border-radius: 4px; padding: calc(var(--a) * .9) calc(var(--a) * 2); opacity: 0; transition: opacity .2s; pointer-events: none; }
+:is(#admin, #peek) .atoast.show { opacity: 1; } :is(#admin, #peek) .atoast.err { border-color: var(--red); color: var(--red); }
+:is(#admin, #peek) .aconfirm { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8, 9, 12, .6); }
+:is(#admin, #peek) .aconfirm .card { width: calc(var(--a) * 50); background: var(--bg); }
+
+/* print viewer (third eye) */
+#peek { position: fixed; right: calc(var(--a) * 4); top: 50%; transform: translateY(-50%); width: calc(var(--a) * 44); pointer-events: none;
+  animation: peekin .18s ease-out; }
+@keyframes peekin { from { opacity: 0; transform: translate(calc(var(--a) * 2), -50%); } }
+:is(#admin, #peek) .pk { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: calc(var(--a) * 1.8) calc(var(--a) * 2); display: grid; gap: calc(var(--a) * 1.3); box-shadow: 0 calc(var(--a) * 1.5) calc(var(--a) * 4) rgba(0, 0, 0, .5); }
+:is(#admin, #peek) .pk.illegal { border-color: #5e2a33; }
+:is(#admin, #peek) .pk .top { display: flex; justify-content: space-between; align-items: start; gap: calc(var(--a) * 1.5); }
+:is(#admin, #peek) .pk h2 { font-size: calc(var(--a) * 2.2); } :is(#admin, #peek) .pk .sub { display: block; margin-top: calc(var(--a) * .15); }
+:is(#admin, #peek) .pk .job { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--a) * 1.2); align-items: center; background: var(--bg2); border: 1px solid var(--line); border-radius: 4px; padding: calc(var(--a) * 1) calc(var(--a) * 1.2); }
+:is(#admin, #peek) .pk .job.yel { background: #2a2614; border-color: #5d5120; } :is(#admin, #peek) .pk .job.grn { background: #1a2b22; border-color: #2c5c41; }
+:is(#admin, #peek) .pk .pic { width: calc(var(--a) * 5.6); height: calc(var(--a) * 5.6); object-fit: contain; background: #15161a; border: 1px solid var(--line); border-radius: 3px; padding: calc(var(--a) * .4); }
+:is(#admin, #peek) .pk .job b { font-size: calc(var(--a) * 1.7); font-weight: 600; } :is(#admin, #peek) .pk .job .yelt { color: var(--yel); } :is(#admin, #peek) .pk .job .grnt { color: var(--grn); }
+@media (prefers-reduced-motion: reduce) { #admin *, #peek, #peek * { transition: none !important; animation: none !important; } }
+
+/* buttons keep their height inside scrolling grids (min-height: 0 above would let the grid squash them) */
+:is(#admin, #peek) :is(.dside, .plist, .opts, .place, .types, .card) { grid-auto-rows: max-content; }
+:is(#admin, #peek) .tcard .ticon { width: calc(var(--a) * 9); height: calc(var(--a) * 9); object-fit: contain; }

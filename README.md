@@ -23,10 +23,13 @@ The prop animates with its state, and its own screens and LEDs show the live pro
 
 Add your own types the same way (any model, any recipe list, optional `alert`, `seize`, `noUse`).
 
-## Admin menu
-`/printeradmin` (ace `printer3d.admin`):
-- **Place a printer** of any type. Options: name, **permanent** (no owner, players cannot pick it up, survives restarts like every printer), **mains power** (never needs a battery), locked.
-- **All printers** / **nearest printer**: teleport, set waypoint, move it, refill battery and filament, change its type, toggle permanent / mains power / lock, rename, delete.
+## Admin panel
+`/printeradmin` (ace `printer3d.admin`) opens the admin panel:
+- **All Printers**: every printer on the server, nearest first, with search and type filters. Pick one to see what it prints (progress, time left), owner, battery, filament and position, and to teleport, set a waypoint, move it, refill it, change its type, switch permanent / mains power / locked, rename or delete it. The list updates live.
+- **Place New**: pick a type, a name and the switches **permanent** (no owner, players cannot pick it up), **mains power** (never needs a battery) and **locked**, then place it where you aim.
+
+## Check print
+Every printer has the target option **Check print**: a card at the side of the screen shows what it is printing, live (picture, progress, time left, filament, battery). It closes when you walk away or after 15 seconds; choose the option again to close it at once.
 
 `/placeprinter [type]` still places a printer quickly (owned by the admin).
 

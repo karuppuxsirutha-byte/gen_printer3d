@@ -56,6 +56,7 @@ end
 
 function OpenPanel(id)
     if openId or opening or not Printers[id] then return end
+    if ClosePeek then ClosePeek() end
     opening = true
     CreateThread(function()
         local d, err = lib.callback.await('gen_printer3d:open', false, id)
