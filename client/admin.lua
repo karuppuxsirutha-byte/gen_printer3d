@@ -8,6 +8,18 @@ local function fetch()
     return list
 end
 
+--- The same list for the page: vectors do not survive JSON (they arrive as null), so coords go as plain numbers.
+local function nui(l)
+    local out = {}
+    for i, p in ipairs(l or list) do
+        local c = {}
+        for k, v in pairs(p) do c[k] = v end
+        if p.coords then c.coords = { x = p.coords.x + 0.0, y = p.coords.y + 0.0, z = p.coords.z + 0.0 } end
+        out[i] = c
+    end
+    return out
+end
+
 local function find(id)
     for _, p in ipairs(list) do if p.id == id then return p end end
 end
@@ -31,7 +43,7 @@ end
 local function show()
     open = true
     SetNuiFocus(true, true)
-    SendNUIMessage({ type = 'admin', list = list, types = types(), images = Config.ItemImages, defaultType = Config.DefaultType })
+    SendNUIMessage({ type = 'admin', list = nui(), types = types(), images = Config.ItemImages, defaultType = Config.DefaultType })
 end
 
 local function hide()
@@ -72,13 +84,15 @@ RegisterNUICallback('admin_close', function(_, cb)
 end)
 
 RegisterNUICallback('admin_refresh', function(_, cb)
-    cb({ list = fetch() })
+    fetch()
+    cb({ list = nui() })
 end)
 
 RegisterNUICallback('admin_do', function(data, cb)
     if type(data) ~= 'table' then return cb({ ok = false }) end
     local ok, msg = lib.callback.await('gen_printer3d:adminDo', false, data.id, data.op, data.arg)
-    cb({ ok = ok and true or false, msg = msg, list = fetch() })
+    fetch()
+    cb({ ok = ok and true or false, msg = msg, list = nui() })
 end)
 
 RegisterNUICallback('admin_waypoint', function(data, cb)
@@ -132,8 +146,8 @@ AddEventHandler('gen_printer3d:changed', function()
     if not open or GetGameTimer() - lastLive < 2000 then return end
     lastLive = GetGameTimer()
     CreateThread(function()
-        local l = fetch()
-        if open then SendNUIMessage({ type = 'adminList', list = l }) end
+        fetch()
+        if open then SendNUIMessage({ type = 'adminList', list = nui() }) end
     end)
 end)
 

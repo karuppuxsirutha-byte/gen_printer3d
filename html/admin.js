@@ -53,8 +53,8 @@
     if (busy || !sel) return;
     busy = true;
     beep();
-    const r = await send('admin_do', { id: sel, op, arg });
-    busy = false;
+    let r = {};
+    try { r = await send('admin_do', { id: sel, op, arg }); } finally { busy = false; }
     if (r.list) A.list = arr(r.list);
     if (op === 'delete' && r.ok) sel = null;
     draw();
@@ -70,6 +70,7 @@
   const noBat = p => !p.powered && (p.battery === null || p.battery === undefined);
   const batText = p => p.powered ? 'Mains' : noBat(p) ? 'None' : `${p.battery}%`;
   const lowBat = p => !p.powered && (noBat(p) || p.battery <= 20);
+  const where = p => { const c = p.coords || {}, f = v => typeof v === 'number' ? v.toFixed(1) : '?'; return `${f(c.x)}, ${f(c.y)}, ${f(c.z)}`; };
   const owner = p => p.permanent ? 'Permanent' : p.ownerName || (p.owner ? 'Offline player' : 'Nobody');
 
   // ---------------------------------------------------------------- printers
@@ -97,7 +98,7 @@
       stat('Design', `${j.qty}x ${j.label}`), stat('Progress', `${Math.floor(j.percent)}%`), stat('Time left', time(j.left)), stat('Owner', owner(p))));
     else main.append(el('div', { class: 'statrow' },
       stat('Ready', o ? `${o.count}x ${o.label}` : 'Nothing'), stat('Owner', owner(p)),
-      stat('Position', `${p.coords.x.toFixed(1)}, ${p.coords.y.toFixed(1)}, ${p.coords.z.toFixed(1)}`)));
+      stat('Position', where(p))));
 
     const bat = el('section', { class: 'card' + (lowBat(p) ? ' gold' : '') }, el('div', { class: 'between' },
       el('div', {}, el('h3', {}, 'Battery ', el('em', {}, 'Status')), el('small', {}, p.powered ? 'Mains power, no battery needed' : noBat(p) ? 'Not inserted' : 'Battery inside')),
